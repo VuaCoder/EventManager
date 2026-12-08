@@ -44,10 +44,12 @@ const TIMELINE_STEPS = [
 ];
 
 const SERVICES = [
-  { num: '01/', label: 'ĐIỂM DANH NHANH', align: 'left' as const, slot: 'Ảnh 01' },
-  { num: '02/', label: 'XE TUYẾN ĐƯA ĐÓN', align: 'right' as const, slot: 'Ảnh 02' },
-  { num: '03/', label: 'TRUYỀN THÔNG', align: 'left' as const, slot: 'Ảnh 03' },
-  { num: '04/', label: 'BÁO CÁO TỔNG HỢP', align: 'right' as const, slot: 'Ảnh 04' },
+  { num: '01/', label: 'ĐIỂM DANH VÀ NHẬN XÉT', align: 'left' as const, slot: 'Ảnh 01' },
+  { num: '02/', label: 'HỒ SƠ HỌC SINH & EXCEL', align: 'right' as const, slot: 'Ảnh 02' },
+  { num: '03/', label: 'LỊCH SINH HOẠT & HỌC BÙ', align: 'left' as const, slot: 'Ảnh 03' },
+  { num: '04/', label: 'CẢNH BÁO VẮNG HỌC', align: 'right' as const, slot: 'Ảnh 04' },
+  { num: '05/', label: 'XE TUYẾN VÀ BÀN GIAO', align: 'left' as const, slot: 'Ảnh 05' },
+  { num: '06/', label: 'TRUYỀN THÔNG VÀ BÁO CÁO', align: 'right' as const, slot: 'Ảnh 06' },
 ];
 
 function WordReveal({
@@ -454,10 +456,13 @@ export default function LandingStory() {
         {/* Hàng 1 */}
         <div className="grid items-start gap-8 md:grid-cols-12">
           <div className="flex flex-col gap-10 md:col-span-7">
-            <h2 className="font-display text-3xl font-bold uppercase leading-[1.15] tracking-tight sm:text-5xl">
-              <WordReveal text="PHÂN HỆ" />
-              <br />
-              <WordReveal text="NỔI BẬT" />
+            <h2 className="font-display font-bold uppercase tracking-tight">
+              <span className="block text-5xl leading-none text-[#F37021] sm:text-7xl">
+                <WordReveal text="PHÂN HỆ" />
+              </span>
+              <span className="-mt-3 block text-2xl leading-none text-[#0B0D12] sm:text-4xl">
+                <WordReveal text="NỔI BẬT" />
+              </span>
             </h2>
 
             <div data-zoom-card className="group relative overflow-hidden rounded-[28px] bg-[#E5E2DC]">
@@ -615,13 +620,17 @@ export default function LandingStory() {
             {SERVICES.map((srv, idx) => {
               const isActive = hoveredService === idx || (hoveredService === null && idx === 0);
               const rowLayout =
-                idx === 0
-                  ? 'justify-start'
-                  : idx === 1
-                    ? 'justify-end'
-                    : idx === 2
-                      ? 'justify-start md:pl-[4%]'
-                      : 'justify-end md:pr-[3%]';
+                srv.align === 'left'
+                  ? idx === 2
+                    ? 'justify-start md:pl-[4%]'
+                    : idx === 4
+                      ? 'justify-start md:pl-[2%]'
+                      : 'justify-start'
+                  : idx === 3
+                    ? 'justify-end md:pr-[3%]'
+                    : idx === 5
+                      ? 'justify-end md:pr-[1%]'
+                      : 'justify-end';
 
               return (
                 <div
@@ -647,7 +656,7 @@ export default function LandingStory() {
                       </span>
                     )}
                     <span
-                      className={`whitespace-nowrap font-display text-[clamp(2rem,5.4vw,5.4rem)] font-bold leading-none tracking-tight transition-colors duration-200 ${
+                      className={`whitespace-nowrap font-display text-[clamp(1.75rem,4.4vw,4.35rem)] font-bold leading-none tracking-tight transition-colors duration-200 ${
                         isActive ? 'text-white' : 'text-white/30'
                       }`}
                     >
@@ -725,7 +734,7 @@ export default function LandingStory() {
               <a
                 href="#contact"
                 onClick={scrollToSection('#contact')}
-                className="mt-8 inline-flex w-fit items-center gap-2.5 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#0B0D12] transition hover:bg-[#F37021] hover:text-white"
+                className="mt-8 inline-flex w-fit items-center gap-2.5 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#0B0D12] transition duration-200 hover:-translate-y-0.5 hover:bg-[#F37021] hover:text-white hover:shadow-lg"
               >
                 <span>Liên hệ đội ngũ</span>
                 <Phone className="h-4 w-4" />
@@ -753,21 +762,21 @@ export default function LandingStory() {
                 <a
                   href="#contact"
                   aria-label="Instagram"
-                  className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0B0D12] transition hover:bg-[#F37021] hover:text-white"
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0B0D12] transition duration-200 hover:-translate-y-0.5 hover:scale-110 hover:bg-[#F37021] hover:text-white"
                 >
                   <Instagram className="h-5 w-5" />
                 </a>
                 <a
                   href="#contact"
                   aria-label="YouTube"
-                  className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0B0D12] transition hover:bg-[#F37021] hover:text-white"
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0B0D12] transition duration-200 hover:-translate-y-0.5 hover:scale-110 hover:bg-[#F37021] hover:text-white"
                 >
                   <Youtube className="h-5 w-5" />
                 </a>
                 <a
                   href="#contact"
                   aria-label="Website"
-                  className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0B0D12] transition hover:bg-[#F37021] hover:text-white"
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0B0D12] transition duration-200 hover:-translate-y-0.5 hover:scale-110 hover:bg-[#F37021] hover:text-white"
                 >
                   <Globe className="h-5 w-5" />
                 </a>
