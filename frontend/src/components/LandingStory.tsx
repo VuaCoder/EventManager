@@ -4,107 +4,53 @@ import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
+import LoginModal from './LoginModal';
 import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Globe,
   Instagram,
+  LogIn,
   Phone,
-  Sparkles,
-  Star,
   Youtube,
 } from 'lucide-react';
-
 
 const TIMELINE_STEPS = [
   {
     step: '01',
-    title: 'RESEARCH AND CONSULTATION',
-    desc: 'Conducting meetings with student clubs & FPT faculties to align goals, budget, and campus impact.',
-    cardTitle: 'PLANNING AND CONCEPT CREATION',
+    title: 'GHI DANH & HỒ SƠ MÃ SỐ HỌC SINH',
+    desc: 'Quản lý danh sách câu lạc bộ theo năm học và đồng bộ hồ sơ học sinh duy nhất theo mã số học sinh qua thao tác nhập và xuất Excel chuẩn hóa.',
+    cardTitle: 'LỊCH ĐỊNH KỲ & HỌC BÙ',
     cardDesc:
-      'Development of a detailed event blueprint, including venue, stage tech, and seamless participant flow.',
+      'Sắp xếp lịch sinh hoạt cố định hàng tuần, linh hoạt tạo buổi học bù và phân công giáo viên phụ trách từng lớp.',
   },
   {
     step: '02',
-    title: 'PRODUCTION & STAGE TECH',
-    desc: 'Coordinating lighting, sound, LED visuals, and check-in systems tailored for FPT University events.',
-    cardTitle: 'LIVE EXECUTION & SAFETY',
+    title: 'ĐIỂM DANH & CẢNH BÁO TỰ ĐỘNG',
+    desc: 'Giáo viên câu lạc bộ điểm danh nhanh trên điện thoại, ghi nhận xét buổi học và tự động gửi cảnh báo khi học sinh vắng mặt.',
+    cardTitle: 'TRUNG TÂM THÔNG BÁO PHỤ HUYNH',
     cardDesc:
-      'Real-time attendance tracking, transport coordination, and dedicated backstage operations.',
+      'Gửi thông báo qua thư điện tử và tin nhắn với trạng thái xử lý minh bạch, tuyệt đối không báo gửi thành công giả.',
   },
   {
     step: '03',
-    title: 'MEDIA & POST-EVENT IMPACT',
-    desc: 'Capturing unforgettable moments with strict consent governance and instant highlight recaps.',
-    cardTitle: 'ANALYTICS & COMMUNITY',
+    title: 'XE TUYẾN & TRUYỀN THÔNG AN TOÀN',
+    desc: 'Điều phối tuyến xe đưa đón, duyệt thay đổi phương án ra về và xác nhận bàn giao học sinh an toàn sau mỗi buổi học.',
+    cardTitle: 'DUYỆT BÀI & QUYỀN HÌNH ẢNH',
     cardDesc:
-      'Delivering attendance insights, feedback scores, and curated media galleries for every club.',
+      'Quản lý bài viết truyền thông và tự động chặn đăng nếu học sinh trong ảnh chưa được phụ huynh đồng ý sử dụng hình ảnh.',
   },
 ];
 
 const SERVICES = [
-  { num: '01/', label: 'MANAGEMENT', align: 'left' as const, indent: 'pl-0' },
-  { num: '02/', label: 'CORPORATE', align: 'right' as const, indent: 'md:pl-[14%]' },
-  { num: '03/', label: 'CONFERENCE', align: 'left' as const, indent: 'md:pl-[5%]' },
-  { num: '04/', label: 'MARKETING', align: 'right' as const, indent: 'md:pl-[10%]' },
+  { num: '01/', label: 'ĐIỂM DANH VÀ NHẬN XÉT', align: 'left' as const, slot: 'Ảnh 01' },
+  { num: '02/', label: 'HỒ SƠ HỌC SINH & EXCEL', align: 'right' as const, slot: 'Ảnh 02' },
+  { num: '03/', label: 'LỊCH SINH HOẠT & HỌC BÙ', align: 'left' as const, slot: 'Ảnh 03' },
+  { num: '04/', label: 'CẢNH BÁO VẮNG HỌC', align: 'right' as const, slot: 'Ảnh 04' },
+  { num: '05/', label: 'XE TUYẾN VÀ BÀN GIAO', align: 'left' as const, slot: 'Ảnh 05' },
+  { num: '06/', label: 'TRUYỀN THÔNG VÀ BÁO CÁO', align: 'right' as const, slot: 'Ảnh 06' },
 ];
-
-function ServiceThumb({ index }: { index: number }) {
-  if (index === 0) {
-    return (
-      <svg viewBox="0 0 120 76" className="h-full w-full">
-        <rect width="120" height="76" fill="#FFFFFF" />
-        <circle cx="92" cy="18" r="14" fill="#FDE047" opacity="0.4" />
-        <rect x="26" y="42" width="68" height="26" rx="6" fill="#F37021" />
-        <rect x="34" y="28" width="52" height="16" rx="5" fill="#FB923C" />
-        <rect x="57" y="14" width="6" height="14" rx="2" fill="#0066B3" />
-        <circle cx="60" cy="11" r="4" fill="#FACC15" />
-        <circle cx="20" cy="24" r="3" fill="#F37021" />
-        <circle cx="102" cy="52" r="3.5" fill="#0066B3" />
-      </svg>
-    );
-  }
-  if (index === 1) {
-    return (
-      <svg viewBox="0 0 120 76" className="h-full w-full">
-        <rect width="120" height="76" fill="#FFFFFF" />
-        <path d="M26 20 L94 20 L60 54 Z" fill="#E0F2FE" stroke="#0066B3" strokeWidth="2.5" />
-        <line x1="60" y1="54" x2="60" y2="70" stroke="#0066B3" strokeWidth="3" />
-        <line x1="44" y1="70" x2="76" y2="70" stroke="#0066B3" strokeWidth="3" strokeLinecap="round" />
-        <line x1="36" y1="12" x2="72" y2="42" stroke="#F37021" strokeWidth="2.5" strokeLinecap="round" />
-        <circle cx="46" cy="21" r="6" fill="#10B981" />
-        <circle cx="56" cy="29" r="6" fill="#059669" />
-        <circle cx="65" cy="36" r="5" fill="#34D399" />
-      </svg>
-    );
-  }
-  if (index === 2) {
-    return (
-      <svg viewBox="0 0 120 76" className="h-full w-full">
-        <rect width="120" height="76" fill="#FFFFFF" />
-        <rect x="46" y="34" width="54" height="36" rx="6" fill="#1E293B" />
-        <path d="M30 8 L58 34 L36 44 Z" fill="#F37021" />
-        <path d="M33 14 L50 30" stroke="#FACC15" strokeWidth="3" />
-        <circle cx="82" cy="22" r="6" fill="#0066B3" />
-        <circle cx="24" cy="48" r="4" fill="#FACC15" />
-        <circle cx="96" cy="54" r="4" fill="#F37021" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 120 76" className="h-full w-full">
-      <rect width="120" height="76" fill="#FFFFFF" />
-      <circle cx="60" cy="42" r="24" fill="#0066B3" />
-      <ellipse cx="60" cy="42" rx="24" ry="10" fill="none" stroke="#FFFFFF" strokeWidth="2" />
-      <ellipse cx="60" cy="42" rx="10" ry="24" fill="none" stroke="#FFFFFF" strokeWidth="2" />
-      <path d="M18 32 Q42 12 72 28 T104 20" fill="none" stroke="#F37021" strokeWidth="3" strokeLinecap="round" />
-      <circle cx="24" cy="20" r="4" fill="#FACC15" />
-      <circle cx="96" cy="56" r="4" fill="#F37021" />
-    </svg>
-  );
-}
 
 function WordReveal({
   text,
@@ -119,7 +65,10 @@ function WordReveal({
   return (
     <span className={`inline-block ${className}`} data-word-reveal={immediate ? 'immediate' : 'scroll'}>
       {words.map((word, idx) => (
-        <span key={`${word}-${idx}`} className="inline-block overflow-hidden align-bottom">
+        <span
+          key={`${word}-${idx}`}
+          className="inline-block overflow-hidden px-1.5 py-3 align-bottom"
+        >
           <span className="word-item inline-block will-change-transform">
             {word}
             {idx < words.length - 1 ? '\u00A0' : ''}
@@ -132,33 +81,40 @@ function WordReveal({
 
 export default function LandingStory() {
   const rootRef = useRef<HTMLDivElement>(null);
+  const lenisRef = useRef<Lenis | null>(null);
   const servicesBoxRef = useRef<HTMLDivElement>(null);
+  const anchorBadgeRef = useRef<HTMLSpanElement>(null);
   const cursorRef = useRef<HTMLDivElement>(null);
+  const timelineSlideRef = useRef<HTMLDivElement>(null);
 
   const [timelineIdx, setTimelineIdx] = useState(0);
+  const [timelineDir, setTimelineDir] = useState<1 | -1>(1);
   const [hoveredService, setHoveredService] = useState<number | null>(null);
   const [cursorVisible, setCursorVisible] = useState(false);
+  const [loginOpen, setLoginOpen] = useState(false);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
 
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
+    ScrollTrigger.config({ ignoreMobileResize: true });
 
-    // Slow inertia smooth scrolling synchronized with GSAP ScrollTrigger
     const lenis = new Lenis({
-      lerp: 0.055,
+      lerp: 0.08,
       smoothWheel: true,
-      wheelMultiplier: 0.65,
+      wheelMultiplier: 0.75,
       touchMultiplier: 1.1,
     });
+    lenisRef.current = lenis;
 
     lenis.on('scroll', ScrollTrigger.update);
 
-    const onTick = (time: number) => {
-      lenis.raf(time * 1000);
+    let rafId = 0;
+    const raf = (time: number) => {
+      lenis.raf(time);
+      rafId = requestAnimationFrame(raf);
     };
-    gsap.ticker.add(onTick);
-    gsap.ticker.lagSmoothing(0);
+    rafId = requestAnimationFrame(raf);
 
     const ctx = gsap.context(() => {
       // Immediate Hero word-reveal
@@ -179,82 +135,224 @@ export default function LandingStory() {
         ease: 'power3.out',
       });
 
-      // Scroll-triggered word-reveal (plays on scroll down, reverses on scroll up)
+      // Bidirectional word-reveal on scroll
       rootRef.current?.querySelectorAll<HTMLElement>('[data-word-reveal="scroll"]').forEach((container) => {
         const words = container.querySelectorAll('.word-item');
-        gsap.from(words, {
-          yPercent: 115,
-          opacity: 0,
-          duration: 0.75,
-          stagger: 0.045,
-          ease: 'power3.out',
+        gsap.fromTo(
+          words,
+          { yPercent: 110, opacity: 0 },
+          {
+            yPercent: 0,
+            opacity: 1,
+            duration: 0.7,
+            stagger: 0.04,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: container,
+              start: 'top 95%',
+              end: 'top 25%',
+              toggleActions: 'play none none reverse',
+            },
+          },
+        );
+      });
+
+      // Featured Work cards: zoom from left + badge flies up fast from bottom; reverses in exact order
+      rootRef.current?.querySelectorAll<HTMLElement>('[data-zoom-card]').forEach((card) => {
+        const badge = card.querySelector<HTMLElement>('[data-card-badge]');
+        const tl = gsap.timeline({
           scrollTrigger: {
-            trigger: container,
-            start: 'top 88%',
-            end: 'top 20%',
+            trigger: card,
+            start: 'top 90%',
             toggleActions: 'play none none reverse',
           },
         });
+
+        tl.fromTo(
+          card,
+          { scale: 0.48, opacity: 0, transformOrigin: 'left center' },
+          { scale: 1, opacity: 1, duration: 0.65, ease: 'power3.out' },
+          0,
+        );
+
+        if (badge) {
+          tl.fromTo(
+            badge,
+            { y: 140, scale: 0.78, opacity: 0 },
+            { y: 0, scale: 1, opacity: 1, duration: 0.32, ease: 'power4.out' },
+            0.35,
+          );
+        }
       });
 
-      // General block reveal (bidirectional)
-      rootRef.current?.querySelectorAll<HTMLElement>('.reveal-up').forEach((el) => {
-        gsap.from(el, {
-          y: 36,
-          opacity: 0,
-          duration: 0.8,
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger: el,
-            start: 'top 88%',
-            toggleActions: 'play none none reverse',
-          },
-        });
-      });
-
-      // Stat cards stagger (bidirectional)
-      gsap.from('.stat-card', {
-        y: 32,
-        opacity: 0,
-        duration: 0.7,
-        stagger: 0.12,
-        ease: 'power3.out',
+      // Hero parallax layers (foreground text vs background campus image)
+      gsap.to('[data-parallax-hero-img]', {
+        yPercent: 18,
+        scale: 1.06,
+        ease: 'none',
         scrollTrigger: {
-          trigger: '.stats-grid',
-          start: 'top 85%',
-          toggleActions: 'play none none reverse',
+          trigger: '#top',
+          start: 'top top',
+          end: 'bottom top',
+          scrub: true,
         },
+      });
+
+      gsap.to('[data-parallax-hero-text]', {
+        y: -55,
+        opacity: 0.35,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: '#top',
+          start: 'top top',
+          end: 'bottom top',
+          scrub: true,
+        },
+      });
+
+      // Subtle section depth parallax
+      rootRef.current?.querySelectorAll<HTMLElement>('[data-parallax]').forEach((el) => {
+        const offset = Number(el.dataset.parallax || 30);
+        gsap.fromTo(
+          el,
+          { y: -offset },
+          {
+            y: offset,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: el,
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 0.8,
+            },
+          },
+        );
+      });
+
+      // Bidirectional reveal for text blocks
+      rootRef.current?.querySelectorAll<HTMLElement>('.reveal-up').forEach((el) => {
+        gsap.fromTo(
+          el,
+          { y: 32, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.75,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: el,
+              start: 'top 95%',
+              toggleActions: 'play none none reverse',
+            },
+          },
+        );
       });
     }, rootRef);
 
     return () => {
       ctx.revert();
-      gsap.ticker.remove(onTick);
+      cancelAnimationFrame(rafId);
       lenis.destroy();
+      lenisRef.current = null;
     };
   }, []);
 
-  // Cursor-following yellow circle in Services section
+  // Cursor-following yellow circle: pops from the "!" badge and zooms down to cursor; zooms back in on leave
   useEffect(() => {
-    const box = servicesBoxRef.current;
+    const section = servicesBoxRef.current;
     const cursor = cursorRef.current;
-    if (!box || !cursor) return;
+    const anchor = anchorBadgeRef.current;
+    if (!section || !cursor) return;
+
+    gsap.set(cursor, { x: -300, y: -300, scale: 0, opacity: 0 });
+
+    const handleEnter = (e: MouseEvent) => {
+      setCursorVisible(true);
+      if (anchor) {
+        gsap.to(anchor, { scale: 0, opacity: 0, duration: 0.2, ease: 'power2.in', overwrite: 'auto' });
+        const rect = anchor.getBoundingClientRect();
+        const startX = rect.left + rect.width / 2 - 48;
+        const startY = rect.top + rect.height / 2 - 48;
+        gsap.fromTo(
+          cursor,
+          { x: startX, y: startY, scale: 1.05, opacity: 1 },
+          {
+            x: e.clientX - 48,
+            y: e.clientY - 48,
+            scale: 0.78,
+            opacity: 1,
+            duration: 0.36,
+            ease: 'back.out(1.4)',
+            overwrite: 'auto',
+          },
+        );
+      }
+    };
 
     const handleMove = (e: MouseEvent) => {
-      const rect = box.getBoundingClientRect();
       setCursorVisible(true);
       gsap.to(cursor, {
-        x: e.clientX - rect.left - 48,
-        y: e.clientY - rect.top - 48,
+        x: e.clientX - 48,
+        y: e.clientY - 48,
+        scale: 0.78,
         duration: 0.16,
         ease: 'power3.out',
         overwrite: 'auto',
       });
     };
 
-    box.addEventListener('mousemove', handleMove);
-    return () => box.removeEventListener('mousemove', handleMove);
+    const handleLeave = () => {
+      setCursorVisible(false);
+      setHoveredService(null);
+      gsap.to(cursor, {
+        scale: 0,
+        opacity: 0,
+        duration: 0.18,
+        ease: 'power2.in',
+        overwrite: 'auto',
+      });
+      if (anchor) {
+        gsap.fromTo(
+          anchor,
+          { scale: 0.3, opacity: 0 },
+          { scale: 1, opacity: 1, duration: 0.38, ease: 'back.out(1.7)', overwrite: 'auto' },
+        );
+      }
+    };
+
+    section.addEventListener('mouseenter', handleEnter);
+    section.addEventListener('mousemove', handleMove);
+    section.addEventListener('mouseleave', handleLeave);
+    return () => {
+      section.removeEventListener('mouseenter', handleEnter);
+      section.removeEventListener('mousemove', handleMove);
+      section.removeEventListener('mouseleave', handleLeave);
+    };
   }, []);
+
+  // GSAP slide transition when timeline pagination changes
+  useEffect(() => {
+    if (!timelineSlideRef.current) return;
+    gsap.fromTo(
+      timelineSlideRef.current,
+      { x: timelineDir * 56, opacity: 0 },
+      { x: 0, opacity: 1, duration: 0.55, ease: 'power3.out', overwrite: 'auto' },
+    );
+  }, [timelineIdx, timelineDir]);
+
+  const handleTimelineStep = (dir: 1 | -1) => {
+    setTimelineDir(dir);
+    setTimelineIdx((prev) => (prev + dir + TIMELINE_STEPS.length) % TIMELINE_STEPS.length);
+  };
+
+  const scrollToSection = (selector: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(selector, { duration: 1.4 });
+    } else {
+      document.querySelector(selector)?.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
 
   const currentTimeline = TIMELINE_STEPS[timelineIdx];
 
@@ -267,255 +365,298 @@ export default function LandingStory() {
 
   return (
     <div ref={rootRef} className="min-h-screen bg-[#FAF9F7] text-[#0B0D12]">
-      {/* 1. FULL-DARK HERO SECTION (Image 1) */}
+      {/* 1. HERO SECTION NỀN ĐEN TUYỀN (#000000) — GỌN TRONG ĐÚNG 1 MÀN HÌNH (h-screen) */}
       <section
         id="top"
-        className="relative flex min-h-screen flex-col justify-center bg-[#0B0D12] px-3 py-4 text-white sm:px-6 sm:py-6"
+        className="relative flex h-screen min-h-[700px] flex-col overflow-hidden bg-[#000000] pt-0 text-white"
       >
-        <div className="relative mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-between rounded-[28px] border border-white/80 bg-[#0B0D12] px-5 pb-10 pt-0 sm:px-10 sm:pb-12">
-          {/* Top White Notch Navbar */}
-          <div className="mx-auto flex w-full max-w-2xl items-center justify-between rounded-b-2xl bg-white px-5 py-3 text-[#0B0D12] shadow-md">
-            <a href="#top" className="flex items-center gap-2 text-xs font-semibold sm:text-sm">
-              <span className="font-display font-bold">EventManager</span>
-              <span className="text-black/25">|</span>
-              <span className="font-medium text-[#F37021]">FPT Studio</span>
+        <div className="hero-fade pointer-events-none absolute inset-x-0 bottom-0 top-[110px] z-0 w-full sm:top-[120px]">
+          <img
+            data-parallax-hero-img
+            src="/images/hero-event.jpg"
+            alt="FPT Education Hue Campus"
+            className="block h-full w-full object-cover object-[center_20%] will-change-transform"
+          />
+        </div>
+
+        <div className="relative z-10 px-4 sm:px-8">
+          <header className="mx-auto flex w-full max-w-3xl items-center justify-between rounded-b-2xl bg-white px-6 py-3 text-[#0B0D12] shadow-md">
+            <a
+              href="#top"
+              onClick={scrollToSection('#top')}
+              className="font-display text-base font-bold tracking-tight text-[#0B0D12]"
+            >
+              EventManager
             </a>
 
-            <nav className="hidden items-center gap-6 text-xs font-medium text-black/75 md:flex">
-              <a href="#about" className="transition hover:text-[#F37021]">
-                About
+            <nav className="hidden items-center gap-7 text-sm font-medium text-black/75 md:flex">
+              <a href="#about" onClick={scrollToSection('#about')} className="transition hover:text-black">
+                Giới thiệu
               </a>
-              <a href="#featured" className="transition hover:text-[#F37021]">
-                Why Us?
+              <a href="#featured" onClick={scrollToSection('#featured')} className="transition hover:text-black">
+                Tính năng
               </a>
-              <a href="#contact" className="transition hover:text-[#F37021]">
-                Contacts
+              <a href="#contact" onClick={scrollToSection('#contact')} className="transition hover:text-black">
+                Liên hệ
               </a>
             </nav>
 
-            <a
-              href="#contact"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#0B0D12] px-3.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#F37021]"
+            <button
+              type="button"
+              onClick={() => setLoginOpen(true)}
+              className="login-shake inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#0B0D12] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-black/85"
             >
-              <span>Contact Us</span>
-              <Phone className="h-3 w-3" />
-            </a>
-          </div>
+              <span>Đăng nhập</span>
+              <LogIn className="h-4 w-4" />
+            </button>
+          </header>
+        </div>
 
-          {/* Hero Centerpiece */}
-          <div className="relative mt-8 flex-1 sm:mt-12">
-            <p className="hero-fade text-[11px] font-semibold uppercase tracking-[0.22em] text-[#F37021]">
-              FPT EVENT STUDIO
+        <div data-parallax-hero-text className="relative z-10 mx-auto mt-6 w-full max-w-[1440px] px-4 sm:px-8">
+          <p className="hero-fade text-xs font-semibold uppercase tracking-[0.22em] text-[#F37021]">
+            FPT SCHOOL HUẾ • HỆ THỐNG CÂU LẠC BỘ
+          </p>
+          <h1 className="mt-2 font-display text-5xl font-bold tracking-tight text-white sm:text-7xl lg:text-[96px] lg:leading-[1.02]">
+            <WordReveal text="EVENTMANAGER" immediate />
+          </h1>
+          <div className="hero-fade mt-3 flex justify-end">
+            <p className="max-w-[260px] text-right text-xs font-medium uppercase leading-relaxed tracking-wider text-white/75">
+              QUẢN LÝ CÂU LẠC BỘ &amp; SỰ KIỆN TRƯỜNG HỌC TOÀN DIỆN
             </p>
-            <h1 className="mt-2 font-display text-4xl font-bold tracking-tight text-white sm:text-6xl md:text-[80px] md:leading-[0.95]">
-              <WordReveal text="EVENTMANAGER" immediate />
-            </h1>
-
-            <div className="hero-fade mt-4 flex justify-end">
-              <p className="max-w-[230px] text-right text-[11px] font-medium uppercase leading-relaxed tracking-wider text-white/75">
-                ORGANIZERS OF EMOTIONAL AND UNFORGETTABLE EVENTS
-              </p>
-            </div>
-
-            {/* FPT Stage Illustration */}
-            <div className="hero-fade relative mt-8 flex h-56 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#121620] sm:h-64">
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_28%_35%,rgba(243,112,33,0.3),transparent_50%),radial-gradient(circle_at_75%_65%,rgba(0,102,179,0.28),transparent_50%)]" />
-              <div className="relative flex flex-wrap items-center justify-center gap-4 px-6">
-                <div className="flex h-28 w-44 -rotate-3 flex-col justify-between rounded-2xl border border-white/15 bg-gradient-to-br from-[#F37021] to-[#C84B0F] p-4 shadow-lg sm:h-32 sm:w-52">
-                  <Sparkles className="h-5 w-5 text-white/90" />
-                  <div>
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-white/80">
-                      FPT Campus Live
-                    </div>
-                    <div className="font-display text-base font-bold text-white">F-Camp &amp; Fest</div>
-                  </div>
-                </div>
-                <div className="flex h-28 w-44 rotate-2 flex-col justify-between rounded-2xl border border-white/15 bg-gradient-to-br from-[#0066B3] to-[#004175] p-4 shadow-lg sm:h-32 sm:w-52">
-                  <Globe className="h-5 w-5 text-white/90" />
-                  <div>
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-white/80">
-                      Club Ecosystem
-                    </div>
-                    <div className="font-display text-base font-bold text-white">50+ Active Clubs</div>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </section>
 
-      {/* 2. WHITE BACKGROUND STATEMENT SECTION */}
-      <section id="about" className="bg-[#FAF9F7] px-3 py-20 sm:px-6 sm:py-28">
+      {/* 2. PHẦN TUYÊN NGÔN NỀN SÁNG */}
+      <section id="about" className="bg-[#FAF9F7] px-4 py-24 sm:px-8 sm:py-32">
         <div className="mx-auto max-w-[1440px]">
-          <div className="font-display text-5xl font-bold uppercase leading-[0.96] tracking-tight text-[#0B0D12] sm:text-7xl md:text-8xl">
+          <div className="font-display text-[clamp(2.8rem,8vw,7.5rem)] font-bold uppercase leading-[1.14] tracking-tight text-[#0B0D12]">
             <div className="text-left">
-              <WordReveal text="ORGANIZERS OF" />
+              <WordReveal text="ĐIỀU HÀNH" />
             </div>
-            <div className="mt-1 text-center text-[#F37021]">
-              <WordReveal text="EMOTIONAL" />
+            <div className="mt-1 text-right text-[#F37021]">
+              <WordReveal text="CHUYÊN NGHIỆP" />
             </div>
-            <div className="mt-1 text-left sm:pl-16">
-              <WordReveal text="SUPER EVENTS" />
+            <div className="mt-1 text-center">
+              <WordReveal text="CÂU LẠC BỘ" />
             </div>
           </div>
 
-          <div className="reveal-up mt-12 flex justify-end">
-            <p className="max-w-md text-base leading-relaxed text-black/70 sm:text-lg">
-              We are a team of professionals creating unique events for FPT University &amp; student
-              communities. Whether it is a tech summit, festival, or club showcase, we strive to make
-              every moment unforgettable.
+          <div className="reveal-up mt-14 flex justify-end md:pr-[6%]">
+            <p className="max-w-sm text-sm leading-relaxed text-black/75 sm:text-base">
+              Quản lý câu lạc bộ dễ dàng từ hồ sơ học sinh, lịch học, điểm danh di động đến đưa đón
+              xe tuyến và truyền thông an toàn tại FPT School Huế.
             </p>
           </div>
         </div>
       </section>
 
-      {/* 3. FEATURED WORK */}
-      <section id="featured" className="mx-auto max-w-[1440px] px-3 pb-24 sm:px-6">
-        <h2 className="mb-8 font-display text-3xl font-bold uppercase tracking-tight sm:text-4xl">
-          <WordReveal text="FEATURED WORK" />
-        </h2>
+      {/* 3. PHÂN HỆ NỔI BẬT */}
+      <section id="featured" className="mx-auto max-w-[1440px] px-4 pb-24 sm:px-8">
+        {/* Hàng 1 */}
+        <div className="grid items-start gap-8 md:grid-cols-12">
+          <div className="flex flex-col gap-10 md:col-span-7">
+            <h2 className="font-display font-bold uppercase tracking-tight">
+              <span className="block text-5xl leading-none text-[#F37021] sm:text-7xl">
+                <WordReveal text="PHÂN HỆ" />
+              </span>
+              <span className="-mt-3 block text-2xl leading-none text-[#0B0D12] sm:text-4xl">
+                <WordReveal text="NỔI BẬT" />
+              </span>
+            </h2>
 
-        <div className="grid gap-6 md:grid-cols-12">
-          <div className="reveal-up group relative overflow-hidden rounded-[24px] bg-[#F37021] p-6 text-white md:col-span-7">
-            <div className="flex h-64 flex-col justify-between sm:h-72">
-              <div className="inline-block w-fit rounded-xl bg-white px-3.5 py-2 text-xs font-bold uppercase tracking-wide text-[#0B0D12]">
-                FPT HOLIDAY MAGIC FESTIVAL
-              </div>
-              <div className="flex items-end justify-between">
-                <p className="max-w-xs text-sm text-white/90">
-                  3,000+ students celebrating music, tech booths, and club performances on campus.
-                </p>
-                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0B0D12] transition group-hover:scale-110">
-                  <ArrowUpRight className="h-5 w-5" />
-                </span>
+            <div data-zoom-card className="group relative overflow-hidden rounded-[28px] bg-[#E5E2DC]">
+              <div className="flex h-[360px] flex-col justify-between p-6 sm:h-[440px]">
+                <div
+                  data-card-badge
+                  className="inline-block w-[260px] max-w-[85%] rounded-2xl bg-white px-5 py-4 text-sm font-bold uppercase leading-snug text-[#0B0D12] shadow-xs sm:text-base"
+                >
+                  ĐIỂM DANH DI ĐỘNG
+                  <br />
+                  &amp; LỊCH HỌC BÙ
+                </div>
+                <div className="flex items-end justify-between">
+                  <span className="text-xs font-medium uppercase tracking-widest text-black/45">
+                    Khung ảnh 01
+                  </span>
+                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#0B0D12] shadow-sm transition group-hover:scale-110 sm:h-16 sm:w-16">
+                    <ArrowUpRight className="h-5 w-5" />
+                  </span>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="reveal-up flex flex-col justify-between gap-6 md:col-span-5">
-            <div className="group relative overflow-hidden rounded-[24px] bg-[#FACC15] p-5 text-[#0B0D12]">
-              <div className="flex h-36 flex-col justify-between">
-                <div className="inline-block w-fit rounded-xl bg-white px-3 py-1.5 text-[11px] font-bold uppercase">
-                  TEAMTREK: COLLECTIVE INSPIRATION
+          <div data-parallax="24" className="flex flex-col gap-10 md:col-span-5">
+            <div data-zoom-card className="group relative overflow-hidden rounded-[28px] bg-[#EAE6DF]">
+              <div className="flex h-[240px] flex-col justify-between p-5 sm:h-[280px]">
+                <div
+                  data-card-badge
+                  className="inline-block w-[240px] max-w-[85%] rounded-2xl bg-white px-5 py-4 text-xs font-bold uppercase leading-snug text-[#0B0D12] shadow-xs sm:text-sm"
+                >
+                  HỒ SƠ MÃ SỐ HỌC SINH &amp; NHẬP XUẤT EXCEL
                 </div>
-                <div className="flex justify-end">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#0B0D12] transition group-hover:scale-110">
-                    <ArrowUpRight className="h-4 w-4" />
+                <div className="flex items-end justify-between">
+                  <span className="text-xs font-medium uppercase tracking-widest text-black/45">
+                    Khung ảnh 02
+                  </span>
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0B0D12] shadow-sm transition group-hover:scale-110 sm:h-14 sm:w-14">
+                    <ArrowUpRight className="h-5 w-5" />
                   </span>
                 </div>
               </div>
             </div>
 
-            <div>
-              <h3 className="font-display text-lg font-bold uppercase leading-snug">
-                HOW WE TAKE YOUR CLUB TO THE NEXT LEVEL
+            <div className="reveal-up max-w-xs">
+              <h3 className="font-display text-xl font-bold uppercase leading-snug sm:text-2xl">
+                ĐIỂM DANH NHANH &amp; CẢNH BÁO SỚM
               </h3>
-              <p className="mt-2 text-xs leading-relaxed text-black/65">
-                From concept to live check-in, EventManager streamlines every workflow so organizers
-                focus on creativity and student engagement.
+              <p className="mt-3 text-sm leading-relaxed text-black/65">
+                Mỗi học sinh có một hồ sơ duy nhất theo mã số học sinh. Điểm danh trên điện thoại
+                xong là hệ thống tự báo ngay cho giáo viên chủ nhiệm nếu học sinh vắng mặt.
               </p>
             </div>
           </div>
         </div>
 
-        <div className="mt-8 grid items-center gap-6 md:grid-cols-12">
-          <div className="reveal-up md:col-span-4">
-            <h3 className="font-display text-lg font-bold uppercase leading-snug">
-              BUILT FOR CAMPUS SCALE &amp; PRECISION
+        {/* Hàng 2 */}
+        <div className="mt-14 grid items-center gap-8 md:grid-cols-12">
+          <div className="reveal-up md:col-span-3">
+            <h3 className="font-display text-xl font-bold uppercase leading-snug sm:text-2xl">
+              ĐƯA ĐÓN AN TOÀN &amp; BẢO VỆ HÌNH ẢNH
             </h3>
-            <p className="mt-2 text-xs leading-relaxed text-black/65">
-              Synchronized scheduling, mobile attendance, transport handover, and media consent
-              approval in one unified platform.
+            <p className="mt-3 text-sm leading-relaxed text-black/65">
+              Phân quyền rõ ràng cho từng bộ phận: quản trị viên, giáo viên phụ trách, giáo viên
+              chủ nhiệm, nhân viên xe tuyến và nhân viên truyền thông.
             </p>
           </div>
 
-          <div className="reveal-up group rounded-[24px] bg-[#FED7AA] p-5 md:col-span-4">
-            <div className="flex h-48 flex-col justify-between">
-              <div className="inline-block w-fit rounded-xl bg-white px-3 py-1.5 text-[11px] font-bold uppercase">
-                INFLUENCE 360°: FPT CREATOR SUMMIT
-              </div>
-              <div className="flex justify-end">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#0B0D12] transition group-hover:scale-110">
-                  <ArrowUpRight className="h-4 w-4" />
-                </span>
+          <div className="grid gap-6 sm:grid-cols-2 md:col-span-9">
+            <div data-zoom-card className="group overflow-hidden rounded-[28px] bg-[#E8E4DC]">
+              <div className="flex h-[300px] flex-col justify-between p-6 sm:h-[340px]">
+                <div
+                  data-card-badge
+                  className="inline-block w-[240px] max-w-[85%] rounded-2xl bg-white px-5 py-4 text-xs font-bold uppercase leading-snug text-[#0B0D12] shadow-xs sm:text-sm"
+                >
+                  ĐIỀU PHỐI XE TUYẾN
+                  <br />
+                  &amp; XÁC NHẬN
+                  <br />
+                  BÀN GIAO HỌC SINH
+                </div>
+                <div className="flex items-end justify-between">
+                  <span className="text-xs font-medium uppercase tracking-widest text-black/45">
+                    Khung ảnh 03
+                  </span>
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0B0D12] shadow-sm transition group-hover:scale-110 sm:h-14 sm:w-14">
+                    <ArrowUpRight className="h-5 w-5" />
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="reveal-up group rounded-[24px] bg-[#BAE6FD] p-5 md:col-span-4">
-            <div className="flex h-48 flex-col justify-between">
-              <div className="inline-block w-fit rounded-xl bg-white px-3 py-1.5 text-[11px] font-bold uppercase">
-                INNOVATION SUMMIT: TECH &amp; PROGRESS
-              </div>
-              <div className="flex justify-end">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#0B0D12] transition group-hover:scale-110">
-                  <ArrowUpRight className="h-4 w-4" />
-                </span>
+            <div data-zoom-card className="group overflow-hidden rounded-[28px] bg-[#E2E6EC]">
+              <div className="flex h-[300px] flex-col justify-between p-6 sm:h-[340px]">
+                <div
+                  data-card-badge
+                  className="inline-block w-[240px] max-w-[85%] rounded-2xl bg-white px-5 py-4 text-xs font-bold uppercase leading-snug text-[#0B0D12] shadow-xs sm:text-sm"
+                >
+                  TRUYỀN THÔNG DUYỆT BÀI
+                  <br />
+                  &amp; BẢO VỆ QUYỀN
+                  <br />
+                  HÌNH ẢNH
+                </div>
+                <div className="flex items-end justify-between">
+                  <span className="text-xs font-medium uppercase tracking-widest text-black/45">
+                    Khung ảnh 04
+                  </span>
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0B0D12] shadow-sm transition group-hover:scale-110 sm:h-14 sm:w-14">
+                    <ArrowUpRight className="h-5 w-5" />
+                  </span>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 4. DARK SERVICES / EVENT FUNCTIONS WITH CURSOR-FOLLOWING YELLOW CIRCLE (Images 2 & 3) */}
-      <section className="bg-[#0B0D12] px-3 py-16 text-white sm:px-6 sm:py-24">
+      {/* 4. CHỨC NĂNG CỐT LÕI NỀN ĐEN (TẤT CẢ TEXT & ẢNH TRÊN 1 HÀNG DUY NHẤT) */}
+      <section className="relative w-full bg-[#000000] px-4 py-24 text-white sm:px-8 sm:py-28">
         <div
-          ref={servicesBoxRef}
-          onMouseEnter={() => setCursorVisible(true)}
-          onMouseLeave={() => {
-            setCursorVisible(false);
-            setHoveredService(null);
-          }}
-          className="relative mx-auto max-w-[1440px] cursor-none overflow-hidden rounded-[28px] border border-white/80 bg-[#0B0D12] px-6 py-12 sm:px-12 sm:py-16 [&_*]:cursor-none"
+          ref={cursorRef}
+          className="pointer-events-none fixed left-0 top-0 z-50 flex h-24 w-24 items-center justify-center rounded-full bg-[#FDE047] text-[#0B0D12] opacity-0 shadow-2xl"
         >
-          {/* Floating Cursor Follower */}
-          <div
-            ref={cursorRef}
-            className={`pointer-events-none absolute left-0 top-0 z-30 flex h-24 w-24 items-center justify-center rounded-full bg-[#FDE047] text-[#0B0D12] shadow-2xl transition-opacity duration-150 ${
-              cursorVisible ? 'opacity-100' : 'opacity-0'
-            }`}
-          >
-            <ArrowUpRight className="h-8 w-8 stroke-[2.2]" />
+          <ArrowUpRight className="h-8 w-8 stroke-[2.2]" />
+        </div>
+
+        <div className="mx-auto max-w-[1440px]">
+          <div className="reveal-up mb-16 flex flex-col justify-between gap-6 md:flex-row md:items-start">
+            <h2 className="font-display text-3xl font-bold uppercase leading-[1.15] text-white sm:text-5xl">
+              <WordReveal text="CHÚNG TÔI BIẾN VẬN HÀNH" />
+              <br />
+              <span className="inline-flex flex-wrap items-center gap-4">
+                <WordReveal text="THÀNH TRẢI NGHIỆM!" />
+                {/* Nút tròn vàng chỉ có mũi tên ↗ nằm ngay cạnh dấu !; bay tới cursor khi vào vùng 01/... */}
+                <span
+                  ref={anchorBadgeRef}
+                  className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#FDE047] text-[#0B0D12] shadow-xl sm:h-16 sm:w-16"
+                >
+                  <ArrowUpRight className="h-6 w-6 stroke-[2.2]" />
+                </span>
+              </span>
+            </h2>
+
+            <p className="max-w-xs text-sm leading-relaxed text-white/65 sm:text-base">
+              Theo dõi sĩ số, gửi thông báo cho phụ huynh, xác nhận bàn giao xe tuyến và xuất báo
+              cáo nhanh chóng chỉ trên một màn hình.
+            </p>
           </div>
 
-          <div className="space-y-6 sm:space-y-9">
+          <div
+            ref={servicesBoxRef}
+            className="mx-auto max-w-[1440px] cursor-none space-y-6 sm:space-y-9 [&_*]:cursor-none"
+          >
             {SERVICES.map((srv, idx) => {
               const isActive = hoveredService === idx || (hoveredService === null && idx === 0);
               const rowLayout =
-                idx === 0
-                  ? 'justify-between'
-                  : idx === 1
-                    ? 'justify-end'
-                    : idx === 2
-                      ? 'justify-between md:pl-[4%] md:pr-[10%]'
+                srv.align === 'left'
+                  ? idx === 2
+                    ? 'justify-start md:pl-[4%]'
+                    : idx === 4
+                      ? 'justify-start md:pl-[2%]'
+                      : 'justify-start'
+                  : idx === 3
+                    ? 'justify-end md:pr-[3%]'
+                    : idx === 5
+                      ? 'justify-end md:pr-[1%]'
                       : 'justify-end';
 
               return (
                 <div
                   key={srv.label}
                   onMouseEnter={() => setHoveredService(idx)}
-                  className={`flex items-center gap-4 sm:gap-8 ${rowLayout}`}
+                  className={`flex w-full flex-nowrap items-center gap-5 sm:gap-8 ${rowLayout}`}
                 >
                   {srv.align === 'right' && (
-                    <div className="flex items-start gap-2.5 sm:gap-4">
+                    <div className="flex shrink-0 items-start gap-2.5 sm:gap-4">
                       <span className="pt-1 font-mono text-xs text-white/45 sm:text-sm">
                         {srv.num}
                       </span>
-                      <div className="h-16 w-28 shrink-0 overflow-hidden rounded-2xl bg-white shadow-md sm:h-24 sm:w-44 lg:h-28 lg:w-52">
-                        <ServiceThumb index={idx} />
+                      <div className="flex h-24 w-44 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#12141A] text-xs font-medium uppercase tracking-widest text-white/45 sm:h-28 sm:w-56 lg:h-32 lg:w-64">
+                        {srv.slot}
                       </div>
                     </div>
                   )}
 
-                  <div className="flex items-start gap-2.5 sm:gap-4">
+                  <div className="flex shrink-0 items-start gap-2.5 sm:gap-4">
                     {srv.align === 'left' && (
                       <span className="pt-1 font-mono text-xs text-white/45 sm:text-sm">
                         {srv.num}
                       </span>
                     )}
                     <span
-                      className={`font-display text-[clamp(2.4rem,7vw,7.25rem)] font-normal leading-none tracking-tight transition-colors duration-200 ${
+                      className={`whitespace-nowrap font-display text-[clamp(1.75rem,4.4vw,4.35rem)] font-bold leading-none tracking-tight transition-colors duration-200 ${
                         isActive ? 'text-white' : 'text-white/30'
                       }`}
                     >
@@ -524,8 +665,8 @@ export default function LandingStory() {
                   </div>
 
                   {srv.align === 'left' && (
-                    <div className="h-16 w-28 shrink-0 overflow-hidden rounded-2xl bg-white shadow-md sm:h-24 sm:w-44 lg:h-28 lg:w-52">
-                      <ServiceThumb index={idx} />
+                    <div className="flex h-24 w-44 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#12141A] text-xs font-medium uppercase tracking-widest text-white/45 sm:h-28 sm:w-56 lg:h-32 lg:w-64">
+                      {srv.slot}
                     </div>
                   )}
                 </div>
@@ -535,207 +676,127 @@ export default function LandingStory() {
         </div>
       </section>
 
-      {/* 5. OUR TIMELINE */}
-      <section id="timeline" className="mx-auto max-w-[1440px] px-3 py-20 sm:px-6">
+      {/* 5. QUY TRÌNH VẬN HÀNH (TIMELINE + GSAP PAGINATION SLIDE) */}
+      <section id="timeline" className="mx-auto max-w-[1440px] px-4 py-24 sm:px-8">
         <div className="reveal-up mb-10 flex items-center justify-between">
-          <h2 className="font-display text-2xl font-bold uppercase tracking-tight sm:text-3xl">
-            <WordReveal text="OUR TIMELINE" />
+          <h2 className="font-display text-3xl font-bold uppercase leading-[1.15] tracking-tight sm:text-5xl">
+            <WordReveal text="QUY TRÌNH VẬN HÀNH" />
           </h2>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() =>
-                setTimelineIdx((prev) => (prev - 1 + TIMELINE_STEPS.length) % TIMELINE_STEPS.length)
-              }
-              aria-label="Previous timeline step"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-black/15 bg-white transition hover:border-[#F37021] hover:text-[#F37021]"
+              onClick={() => handleTimelineStep(-1)}
+              aria-label="Bước trước"
+              className="flex h-12 w-12 items-center justify-center rounded-full bg-black/5 text-[#0B0D12] transition hover:bg-[#0B0D12] hover:text-white"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-5 w-5" />
             </button>
             <button
               type="button"
-              onClick={() => setTimelineIdx((prev) => (prev + 1) % TIMELINE_STEPS.length)}
-              aria-label="Next timeline step"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-black/15 bg-white transition hover:border-[#F37021] hover:text-[#F37021]"
+              onClick={() => handleTimelineStep(1)}
+              aria-label="Bước tiếp theo"
+              className="flex h-12 w-12 items-center justify-center rounded-full bg-black/5 text-[#0B0D12] transition hover:bg-[#0B0D12] hover:text-white"
             >
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-5 w-5" />
             </button>
           </div>
         </div>
 
-        <div className="reveal-up grid gap-6 md:grid-cols-12">
-          <div className="flex flex-col justify-between rounded-[24px] bg-[#FACC15] p-6 md:col-span-3">
-            <div className="font-mono text-xs font-bold uppercase tracking-widest text-black/60">
-              STEP {currentTimeline.step}
+        <div ref={timelineSlideRef} className="grid items-center gap-8 md:grid-cols-12">
+          <div className="md:col-span-3">
+            <div className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-[24px] bg-[#E8E4DC] text-xs font-medium uppercase tracking-widest text-black/45">
+              Ảnh minh họa {currentTimeline.step}
             </div>
-            <div className="mt-10">
-              <h3 className="font-display text-base font-bold uppercase">
+            <div className="mt-6">
+              <h3 className="font-display text-xl font-bold uppercase leading-snug text-[#0B0D12]">
                 {currentTimeline.title}
               </h3>
-              <p className="mt-2 text-xs leading-relaxed text-black/75">{currentTimeline.desc}</p>
+              <p className="mt-3 text-sm leading-relaxed text-black/65">{currentTimeline.desc}</p>
             </div>
           </div>
 
-          <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-[#F37021] via-[#EA580C] to-[#0066B3] p-8 text-white md:col-span-6">
-            <div className="flex h-full min-h-[220px] flex-col justify-between">
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-xs">
-                <Sparkles className="h-3.5 w-3.5" /> FPT Storytelling Flow
-              </span>
-              <p className="font-display text-2xl font-bold leading-snug sm:text-3xl">
-                Every campus milestone crafted with precision, energy, and heart.
-              </p>
+          <div data-parallax="-20" className="md:col-span-5">
+            <div className="flex h-[360px] w-full items-center justify-center overflow-hidden rounded-[28px] bg-[#E2E6EC] text-xs font-medium uppercase tracking-widest text-black/45 sm:h-[440px]">
+              Ảnh chính quy trình {currentTimeline.step}
             </div>
           </div>
 
-          <div className="flex flex-col justify-between rounded-[24px] bg-[#0B0D12] p-6 text-white md:col-span-3">
-            <div>
-              <h3 className="font-display text-sm font-bold uppercase leading-snug text-[#F37021]">
-                {currentTimeline.cardTitle}
-              </h3>
-              <p className="mt-3 text-xs leading-relaxed text-white/70">
-                {currentTimeline.cardDesc}
-              </p>
-            </div>
-            <a
-              href="#contact"
-              className="mt-6 inline-flex w-fit items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#0B0D12] transition hover:bg-[#F37021] hover:text-white"
-            >
-              <span>Meet the Team</span>
-              <Phone className="h-3.5 w-3.5" />
-            </a>
-          </div>
-        </div>
-      </section>
-
-      {/* 6. CREATING MOMENTS STATEMENT + 3 STAT CARDS */}
-      <section className="mx-auto max-w-[1440px] px-3 pb-20 sm:px-6">
-        <div className="py-10 text-center">
-          <h2 className="font-display text-3xl font-bold uppercase leading-[1.08] tracking-tight sm:text-5xl md:text-6xl">
-            <WordReveal text="CREATING" />{' '}
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F37021] align-middle text-sm text-white sm:h-12 sm:w-12">
-              ★
-            </span>{' '}
-            <WordReveal text="MOMENTS THAT LEAVE" />
-            <br />
-            <WordReveal text="A MARK IN MEMORY" />{' '}
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#0066B3] align-middle text-sm text-white sm:h-12 sm:w-12">
-              ✦
-            </span>
-          </h2>
-        </div>
-
-        <div className="stats-grid mt-8 grid gap-6 md:grid-cols-3">
-          <div className="stat-card overflow-hidden rounded-[24px] border border-black/10 bg-[#0B0D12]">
-            <div className="px-5 py-3">
-              <span className="inline-block rounded-full border border-white/25 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
-                BLOG
-              </span>
-            </div>
-            <div className="flex h-48 flex-col justify-between rounded-t-[20px] bg-[#0066B3] p-6 text-white">
-              <p className="text-xs leading-relaxed text-white/90">
-                Stories, recaps, and behind-the-scenes from FPT University student clubs.
-              </p>
-              <div className="flex items-end justify-between">
-                <span className="font-display text-lg font-bold uppercase leading-tight">
-                  OUR LATEST
-                  <br />
-                  ARTICLES
-                </span>
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#0B0D12]">
-                  <ArrowRight className="h-4 w-4" />
-                </span>
+          <div className="md:col-span-4">
+            <div className="flex flex-col justify-between rounded-[24px] bg-[#0B0D12] p-8 text-white sm:p-10">
+              <div>
+                <h3 className="font-display text-xl font-bold uppercase leading-snug text-white">
+                  {currentTimeline.cardTitle}
+                </h3>
+                <p className="mt-4 text-sm leading-relaxed text-white/70">
+                  {currentTimeline.cardDesc}
+                </p>
               </div>
-            </div>
-          </div>
-
-          <div className="stat-card overflow-hidden rounded-[24px] border border-black/10 bg-[#0B0D12]">
-            <div className="px-5 py-3">
-              <span className="inline-block rounded-full border border-white/25 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
-                SUCCESS
-              </span>
-            </div>
-            <div className="flex h-48 flex-col justify-between rounded-t-[20px] bg-[#FACC15] p-6 text-[#0B0D12]">
-              <div className="text-xs font-bold uppercase tracking-wider text-black/70">
-                CLOSED PROJECT
-              </div>
-              <div className="font-display text-6xl font-bold tracking-tight">304</div>
-            </div>
-          </div>
-
-          <div className="stat-card overflow-hidden rounded-[24px] border border-black/10 bg-[#0B0D12]">
-            <div className="px-5 py-3">
-              <span className="inline-block rounded-full border border-white/25 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
-                CONFIDENCE
-              </span>
-            </div>
-            <div className="flex h-48 flex-col justify-between rounded-t-[20px] bg-[#FDBA74] p-6 text-[#0B0D12]">
-              <div className="flex items-start gap-1 font-display text-5xl font-bold tracking-tight">
-                <span>4.9</span>
-                <Star className="mt-1 h-6 w-6 fill-[#0B0D12]" />
-              </div>
-              <div className="text-xs font-bold uppercase leading-snug text-black/80">
-                OUR RATING ON THE
-                <br />
-                GOOGLE REVIEWS
-              </div>
+              <a
+                href="#contact"
+                onClick={scrollToSection('#contact')}
+                className="mt-8 inline-flex w-fit items-center gap-2.5 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#0B0D12] transition duration-200 hover:-translate-y-0.5 hover:bg-[#F37021] hover:text-white hover:shadow-lg"
+              >
+                <span>Liên hệ đội ngũ</span>
+                <Phone className="h-4 w-4" />
+              </a>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 7. FOOTER (WITHOUT "Want to start a project...") */}
-      <footer id="contact" className="mx-auto max-w-[1440px] px-3 pb-8 sm:px-6">
-        <div className="rounded-[28px] bg-[#0B0D12] px-6 py-12 text-white sm:px-12 sm:py-16">
+      {/* 6. FOOTER */}
+      <footer id="contact" className="bg-[#000000] px-4 py-14 text-white sm:px-8 sm:py-16">
+        <div className="mx-auto max-w-[1440px]">
           <div className="text-center">
-            <div className="font-display text-4xl font-bold tracking-tight text-white sm:text-7xl md:text-8xl">
+            <div className="font-display text-5xl font-bold tracking-tight text-white sm:text-7xl md:text-9xl">
               <WordReveal text="EVENTMANAGER" />
             </div>
           </div>
 
-          <div className="mt-10 grid gap-5 md:grid-cols-2">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-7 text-center">
+          <div className="mt-12 grid gap-6 md:grid-cols-2">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-8 text-center">
               <div className="text-xs font-semibold uppercase tracking-wider text-white/70">
-                FOLLOW US ON SOCIAL NETWORKS
+                KẾT NỐI TRÊN MẠNG XÃ HỘI
               </div>
               <div className="mt-5 flex items-center justify-center gap-3">
                 <a
                   href="#contact"
                   aria-label="Instagram"
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#0B0D12] transition hover:bg-[#F37021] hover:text-white"
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0B0D12] transition duration-200 hover:-translate-y-0.5 hover:scale-110 hover:bg-[#F37021] hover:text-white"
                 >
-                  <Instagram className="h-4 w-4" />
+                  <Instagram className="h-5 w-5" />
                 </a>
                 <a
                   href="#contact"
                   aria-label="YouTube"
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#0B0D12] transition hover:bg-[#F37021] hover:text-white"
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0B0D12] transition duration-200 hover:-translate-y-0.5 hover:scale-110 hover:bg-[#F37021] hover:text-white"
                 >
-                  <Youtube className="h-4 w-4" />
+                  <Youtube className="h-5 w-5" />
                 </a>
                 <a
                   href="#contact"
                   aria-label="Website"
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#0B0D12] transition hover:bg-[#F37021] hover:text-white"
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0B0D12] transition duration-200 hover:-translate-y-0.5 hover:scale-110 hover:bg-[#F37021] hover:text-white"
                 >
-                  <Globe className="h-4 w-4" />
+                  <Globe className="h-5 w-5" />
                 </a>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-7 text-center">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-8 text-center">
               <div className="text-xs font-semibold uppercase tracking-wider text-white/70">
-                CONTACT US
+                THÔNG TIN LIÊN HỆ
               </div>
-              <div className="mt-4 space-y-1">
+              <div className="mt-4 space-y-1.5">
                 <a
                   href="mailto:eventmanager@fpt.edu.vn"
-                  className="block text-base font-semibold text-white transition hover:text-[#F37021]"
+                  className="block text-lg font-semibold text-white transition hover:text-[#F37021]"
                 >
                   eventmanager@fpt.edu.vn
                 </a>
                 <a
                   href="tel:+842873005588"
-                  className="block text-sm font-medium text-white/80 transition hover:text-[#F37021]"
+                  className="block text-base font-medium text-white/80 transition hover:text-[#F37021]"
                 >
                   +84 28 7300 5588
                 </a>
@@ -743,35 +804,39 @@ export default function LandingStory() {
             </div>
           </div>
 
-          <div className="mt-10 flex flex-col items-start justify-between gap-6 border-t border-white/10 pt-8 md:flex-row md:items-center">
+          <div className="mt-12 flex flex-col items-start justify-between gap-6 border-t border-white/10 pt-8 md:flex-row md:items-center">
             <form
               onSubmit={handleSubscribe}
-              className="flex w-full max-w-sm items-center justify-between rounded-full bg-white px-4 py-2 text-[#0B0D12]"
+              className="flex w-full max-w-md items-center justify-between rounded-xl bg-white px-4 py-2.5 text-[#0B0D12]"
             >
               <input
                 type="email"
                 value={newsletterEmail}
                 onChange={(e) => setNewsletterEmail(e.target.value)}
-                placeholder={subscribed ? 'Subscribed! Thank you.' : 'Subscribe to our newsletter'}
-                className="w-full bg-transparent text-xs outline-none placeholder:text-black/45"
+                placeholder={
+                  subscribed ? 'Đã đăng ký nhận thông báo!' : 'Đăng ký nhận bản tin câu lạc bộ'
+                }
+                className="w-full bg-transparent text-sm outline-none placeholder:text-black/45"
               />
               <button
                 type="submit"
-                aria-label="Subscribe"
-                className="ml-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0B0D12] text-white transition hover:bg-[#F37021]"
+                aria-label="Đăng ký"
+                className="ml-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0B0D12] text-white transition hover:bg-[#F37021]"
               >
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ArrowRight className="h-4 w-4" />
               </button>
             </form>
 
-            <div className="text-xs leading-relaxed text-white/60 md:text-right">
-              <div>Lot E2a-7, D1 Street, Saigon Hi-Tech Park</div>
-              <div>Long Thanh My, Thu Duc City, Ho Chi Minh City</div>
-              <div>FPT University Campus • EventManager</div>
+            <div className="text-sm leading-relaxed text-white/60 md:text-right">
+              <div>Khu Đô thị Mới An Vân Dương, Phường Thủy Thanh</div>
+              <div>Thị xã Hương Thủy, Thành phố Huế</div>
+              <div>FPT School Huế • EventManager</div>
             </div>
           </div>
         </div>
       </footer>
+
+      <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
     </div>
   );
 }
