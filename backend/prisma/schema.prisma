@@ -1,0 +1,401 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// =============================================================================
+// Enums
+// =============================================================================
+
+enum UserRole {
+  SUPER_ADMIN
+  CLUB_ADMIN
+  CLUB_TEACHER
+  HOMEROOM_TEACHER
+  TRANSPORT_STAFF
+  MEDIA_STAFF
+}
+
+enum SessionType {
+  REGULAR
+  MAKEUP
+}
+
+enum SessionStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT_EXCUSED
+  ABSENT_UNEXCUSED
+  LATE
+}
+
+enum AlertSeverity {
+  WARNING
+  CRITICAL
+}
+
+enum AlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+enum DismissalMethod {
+  BUS_ROUTE
+  PARENT_PICKUP
+  SELF_DISMISS
+}
+
+enum DismissalChangeStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum HandoverStatus {
+  PENDING
+  CONFIRMED
+}
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  FAILED
+  UNCONFIGURED
+}
+
+enum MediaPostStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  PUBLISHED
+}
+
+// =============================================================================
+// Core Entities
+// =============================================================================
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  googleId      String?  @unique
+  fullName      String
+  avatarUrl     String?
+  role          UserRole @default(CLUB_TEACHER)
+  isActive      Boolean  @default(true)
+  homeroomClass String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  clubAssignments       ClubTeacher[]
+  markedAttendances     AttendanceRecord[]       @relation("AttendanceMarkedBy")
+  reviewedDismissals    DismissalChangeRequest[] @relation("DismissalReviewedBy")
+  confirmedHandovers    HandoverLog[]            @relation("HandoverConfirmedBy")
+  authoredMediaPosts    MediaPost[]              @relation("MediaPostAuthor")
+  approvedMediaPosts    MediaPost[]              @relation("MediaPostApprover")
+  auditLogs             AuditLog[]
+
+  @@index([role, isActive])
+}
+
+model AcademicYear {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  startDate DateTime
+  endDate   DateTime
+  isCurrent Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  clubs Club[]
+}
+
+model Club {
+  id             String   @id @default(uuid())
+  academicYearId String
+  code           String   @unique
+  name           String
+  description    String?
+  scheduleRule   String?
+  location       String?
+  maxCapacity    Int      @default(30)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  academicYear AcademicYear     @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  teachers     ClubTeacher[]
+  enrollments  ClubEnrollment[]
+  sessions     Session[]
+  mediaPosts   MediaPost[]
+
+  @@index([academicYearId, isActive])
+}
+
+model ClubTeacher {
+  id        String   @id @default(uuid())
+  clubId    String
+  teacherId String
+  isLead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  club    Club @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  teacher User @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@unique([clubId, teacherId])
+}
+
+model TransportRoute {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  driverName  String?
+  driverPhone String?
+  monitorName String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  students           Student[]
+  requestedChanges   DismissalChangeRequest[] @relation("RequestedNewRoute")
+  handoverLogs       HandoverLog[]
+}
+
+model Student {
+  id             String   @id @default(uuid())
+  mshs           String   @unique
+  fullName       String
+  className      String
+  grade          String?
+  parentName     String
+  parentPhone    String
+  parentEmail    String?
+  photoConsent   Boolean  @default(false)
+  defaultRouteId String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  defaultRoute      TransportRoute?          @relation(fields: [defaultRouteId], references: [id], onDelete: SetNull)
+  enrollments       ClubEnrollment[]
+  attendanceRecords AttendanceRecord[]
+  absenceAlerts     AbsenceAlert[]
+  dismissalChanges  DismissalChangeRequest[]
+  handoverLogs      HandoverLog[]
+  mediaTags         MediaPostStudentTag[]
+
+  @@index([className])
+  @@index([photoConsent])
+}
+
+model ClubEnrollment {
+  id         String   @id @default(uuid())
+  clubId     String
+  studentId  String
+  enrolledAt DateTime @default(now())
+  isActive   Boolean  @default(true)
+
+  club    Club    @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([clubId, studentId])
+  @@index([studentId])
+}
+
+model Session {
+  id          String        @id @default(uuid())
+  clubId      String
+  sessionDate DateTime
+  startTime   String
+  endTime     String
+  type        SessionType   @default(REGULAR)
+  status      SessionStatus @default(SCHEDULED)
+  topic       String?
+  notes       String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  club              Club               @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  attendanceRecords AttendanceRecord[]
+  handoverLogs      HandoverLog[]
+
+  @@index([clubId, sessionDate])
+  @@index([sessionDate, status])
+}
+
+model AttendanceRecord {
+  id          String           @id @default(uuid())
+  sessionId   String
+  studentId   String
+  status      AttendanceStatus @default(PRESENT)
+  teacherNote String?
+  markedById  String?
+  markedAt    DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  session  Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student  Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  markedBy User?   @relation("AttendanceMarkedBy", fields: [markedById], references: [id], onDelete: SetNull)
+
+  @@unique([sessionId, studentId])
+  @@index([studentId, status])
+}
+
+model AbsenceAlert {
+  id                  String        @id @default(uuid())
+  studentId           String
+  clubId              String?
+  reason              String
+  consecutiveAbsences Int           @default(0)
+  totalUnexcused      Int           @default(0)
+  severity            AlertSeverity @default(WARNING)
+  status              AlertStatus   @default(OPEN)
+  resolvedNote        String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  student       Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  notifications NotificationJob[]
+
+  @@index([status, severity])
+  @@index([studentId, createdAt])
+}
+
+model DismissalChangeRequest {
+  id              String                @id @default(uuid())
+  studentId       String
+  effectiveDate   DateTime
+  requestedMethod DismissalMethod
+  newRouteId      String?
+  pickupPerson    String?
+  reason          String?
+  status          DismissalChangeStatus @default(PENDING)
+  reviewedById    String?
+  reviewedAt      DateTime?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  student    Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  newRoute   TransportRoute? @relation("RequestedNewRoute", fields: [newRouteId], references: [id], onDelete: SetNull)
+  reviewedBy User?           @relation("DismissalReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([effectiveDate, status])
+}
+
+model HandoverLog {
+  id            String          @id @default(uuid())
+  sessionId     String
+  studentId     String
+  method        DismissalMethod
+  routeId       String?
+  status        HandoverStatus  @default(PENDING)
+  confirmedById String?
+  confirmedAt   DateTime?
+  notes         String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  session     Session         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student     Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  route       TransportRoute? @relation(fields: [routeId], references: [id], onDelete: SetNull)
+  confirmedBy User?           @relation("HandoverConfirmedBy", fields: [confirmedById], references: [id], onDelete: SetNull)
+
+  @@unique([sessionId, studentId])
+  @@index([status])
+}
+
+model NotificationJob {
+  id                String              @id @default(uuid())
+  alertId           String?
+  channel           NotificationChannel @default(EMAIL)
+  recipient         String
+  recipientName     String?
+  subject           String
+  body              String
+  status            NotificationStatus  @default(QUEUED)
+  statusDetail      String?
+  providerMessageId String?
+  attempts          Int                 @default(0)
+  sentAt            DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  alert AbsenceAlert? @relation(fields: [alertId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+}
+
+model MediaPost {
+  id                 String          @id @default(uuid())
+  clubId             String?
+  title              String
+  content            String
+  cloudinaryPublicId String?
+  imageUrl           String?
+  status             MediaPostStatus @default(DRAFT)
+  rejectionReason    String?
+  authorId           String
+  approverId         String?
+  approvedAt         DateTime?
+  publishedAt        DateTime?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  club        Club?                 @relation(fields: [clubId], references: [id], onDelete: SetNull)
+  author      User                  @relation("MediaPostAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  approver    User?                 @relation("MediaPostApprover", fields: [approverId], references: [id], onDelete: SetNull)
+  studentTags MediaPostStudentTag[]
+
+  @@index([status, createdAt])
+}
+
+model MediaPostStudentTag {
+  id          String   @id @default(uuid())
+  mediaPostId String
+  studentId   String
+  createdAt   DateTime @default(now())
+
+  mediaPost MediaPost @relation(fields: [mediaPostId], references: [id], onDelete: Cascade)
+  student   Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([mediaPostId, studentId])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, createdAt])
+  @@index([actorId, createdAt])
+}
+
+model SystemSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+

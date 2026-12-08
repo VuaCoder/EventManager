@@ -1,0 +1,32 @@
+{
+  "name": "scms-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hệ Thống Quản Lý Câu Lạc Bộ Trường Học (School Club Management System)",
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @scms/api --filter @scms/web dev",
+    "dev:backend": "pnpm --filter @scms/api dev",
+    "dev:frontend": "pnpm --filter @scms/web dev",
+    "build": "pnpm --filter @scms/shared build && pnpm --filter @scms/api build && pnpm --filter @scms/web build",
+    "build:shared": "pnpm --filter @scms/shared build",
+    "build:backend": "pnpm --filter @scms/api build",
+    "build:frontend": "pnpm --filter @scms/web build",
+    "lint": "pnpm --filter @scms/api lint && pnpm --filter @scms/web lint",
+    "test": "pnpm --filter @scms/api test",
+    "db:generate": "pnpm --filter @scms/api db:generate",
+    "db:migrate": "pnpm --filter @scms/api db:migrate",
+    "db:push": "pnpm --filter @scms/api db:push",
+    "db:seed": "pnpm --filter @scms/api db:seed",
+    "db:studio": "pnpm --filter @scms/api db:studio"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/client",
+      "@prisma/engines",
+      "esbuild",
+      "prisma"
+    ]
+  }
+}
+
