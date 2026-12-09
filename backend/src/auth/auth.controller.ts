@@ -123,6 +123,13 @@ export class AuthController {
     };
   }
 
+  @Get('google/config')
+  @ApiOperation({ summary: 'Lấy Google OAuth Client ID công khai cho frontend' })
+  googleConfig() {
+    const clientId = this.config.get<string>('GOOGLE_CLIENT_ID') || null;
+    return { clientId };
+  }
+
   @Get('google')
   @UseGuards(AuthGuard('google'))
   @ApiOperation({ summary: 'Chuyển hướng sang Google OAuth 2.0' })

@@ -83,8 +83,27 @@ export default function LoginModal({ open, onClose, onAuthSuccess }: LoginModalP
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [googleClientId, setGoogleClientId] = useState(GOOGLE_CLIENT_ID);
 
   const [api, contextHolder] = notification.useNotification();
+
+  useEffect(() => {
+    if (!open || googleClientId) return;
+    let active = true;
+    fetch(`${API_BASE_URL}/auth/google/config`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { clientId?: string | null } | null) => {
+        if (active && data?.clientId) {
+          setGoogleClientId(data.clientId);
+        }
+      })
+      .catch(() => {
+        // Fallback giữ nguyên trạng thái nếu không kết nối được tới máy chủ
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, googleClientId]);
 
   useEffect(() => {
     if (open) {
@@ -366,8 +385,8 @@ export default function LoginModal({ open, onClose, onAuthSuccess }: LoginModalP
               <div className="h-px flex-1 bg-black/10" />
             </div>
 
-            {GOOGLE_CLIENT_ID ? (
-              <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+            {googleClientId ? (
+              <GoogleOAuthProvider clientId={googleClientId}>
                 <GoogleLoginButton
                   disabled={submitting}
                   onSuccessToken={handleGoogleAccessToken}
@@ -380,8 +399,8 @@ export default function LoginModal({ open, onClose, onAuthSuccess }: LoginModalP
                 onClick={() =>
                   notify(
                     'error',
-                    'Thiếu cấu hình Google Client ID',
-                    'Vui lòng kiểm tra NEXT_PUBLIC_GOOGLE_CLIENT_ID trong .env.',
+                    'Đăng nhập Google tạm thời chưa khả dụng',
+                    'Cổng đăng nhập Google hiện chưa sẵn sàng. Vui lòng thử lại sau hoặc đăng nhập bằng tài khoản và mật khẩu.',
                   )
                 }
                 className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-black/15 bg-white py-2.5 text-sm font-semibold text-[#0B0D12] shadow-2xs transition hover:border-black/30 hover:bg-black/[0.02]"
