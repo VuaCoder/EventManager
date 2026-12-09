@@ -41,6 +41,60 @@ function getTodayVnDate(): string {
   return new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 }
 
+function AttendanceTableSkeleton() {
+  return (
+    <div className="divide-y divide-black/5 px-6 py-2">
+      {Array.from({ length: 6 }).map((_, idx) => (
+        <div
+          key={idx}
+          className="flex flex-wrap items-center justify-between gap-4 py-4 animate-pulse"
+        >
+          <div className="h-4 w-24 rounded-md bg-black/[0.08]" />
+          <div className="h-4 w-44 rounded-md bg-black/[0.08]" />
+          <div className="h-4 w-16 rounded-md bg-black/[0.06]" />
+          <div className="h-8 w-52 rounded-lg bg-black/[0.06]" />
+          <div className="h-8 w-44 rounded-xl bg-black/[0.08]" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function AttendancePageSkeleton() {
+  return (
+    <div className="space-y-6 animate-pulse">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-black/10 bg-white p-5">
+        <div className="flex items-center gap-3">
+          <div className="h-9 w-40 rounded-xl bg-black/[0.08]" />
+          <div className="h-7 w-56 rounded-full bg-black/[0.06]" />
+        </div>
+        <div className="flex items-center gap-2.5">
+          <div className="h-9 w-36 rounded-xl bg-black/[0.08]" />
+          <div className="h-9 w-28 rounded-xl bg-black/[0.08]" />
+        </div>
+      </div>
+
+      <div className="rounded-3xl border-2 border-dashed border-black/10 bg-white p-8">
+        <div className="mx-auto h-12 w-12 rounded-2xl bg-black/[0.07]" />
+        <div className="mx-auto mt-3 h-4 w-72 rounded-md bg-black/[0.08]" />
+        <div className="mx-auto mt-2 h-3 w-56 rounded-md bg-black/[0.05]" />
+      </div>
+
+      <div className="overflow-hidden rounded-3xl border border-black/10 bg-white">
+        <div className="flex items-center justify-between border-b border-black/10 px-6 py-4">
+          <div className="flex gap-3">
+            <div className="h-7 w-24 rounded-lg bg-black/[0.07]" />
+            <div className="h-7 w-24 rounded-lg bg-black/[0.07]" />
+            <div className="h-7 w-28 rounded-lg bg-black/[0.07]" />
+          </div>
+          <div className="h-8 w-56 rounded-xl bg-black/[0.07]" />
+        </div>
+        <AttendanceTableSkeleton />
+      </div>
+    </div>
+  );
+}
+
 export default function AttendancePage() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -462,9 +516,7 @@ export default function AttendancePage() {
 
       <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
         {!authChecked ? (
-          <div className="rounded-3xl border border-black/10 bg-white p-12 text-center text-sm text-black/60">
-            Đang kiểm tra phiên đăng nhập...
-          </div>
+          <AttendancePageSkeleton />
         ) : !user ? (
           <div className="mx-auto max-w-lg rounded-3xl border border-black/10 bg-white p-10 text-center shadow-xs">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F37021]/10 text-[#F37021]">
@@ -723,9 +775,7 @@ export default function AttendancePage() {
               </div>
 
               {loadingSession ? (
-                <div className="p-12 text-center text-sm text-black/55">
-                  Đang tải danh sách điểm danh...
-                </div>
+                <AttendanceTableSkeleton />
               ) : filteredRecords.length === 0 ? (
                 <div className="p-12 text-center text-sm text-black/55">
                   Chưa có học sinh nào trong buổi điểm danh ngày {selectedDate}. Hãy tải lên file .csv hoặc .xlsx ở trên.

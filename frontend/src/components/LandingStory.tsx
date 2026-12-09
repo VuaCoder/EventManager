@@ -167,6 +167,13 @@ export default function LandingStory() {
     };
   }, []);
 
+  // Prefetch /attendance route when authenticated so navigation feels instant
+  useEffect(() => {
+    if (currentUser) {
+      router.prefetch('/attendance');
+    }
+  }, [currentUser, router]);
+
   // Close user dropdown when clicking outside
   useEffect(() => {
     if (!userMenuOpen) return;
@@ -518,8 +525,8 @@ export default function LandingStory() {
           />
         </div>
 
-        <div className="relative z-10 px-4 sm:px-8">
-          <header className="mx-auto flex w-full max-w-3xl items-center justify-between rounded-b-2xl bg-white px-6 py-3 text-[#0B0D12] shadow-md">
+        <div className="relative z-50 px-4 sm:px-8">
+          <header className="relative z-50 mx-auto flex w-full max-w-3xl items-center justify-between rounded-b-2xl bg-white px-6 py-3 text-[#0B0D12] shadow-md">
             <a
               href="#top"
               onClick={scrollToSection('#top')}
@@ -577,7 +584,7 @@ export default function LandingStory() {
                 </button>
 
                 {userMenuOpen && (
-                  <div className="absolute right-0 mt-2.5 w-64 overflow-hidden rounded-2xl border border-black/10 bg-white p-2 text-[#0B0D12] shadow-xl">
+                  <div className="absolute right-0 z-50 mt-2.5 w-64 overflow-hidden rounded-2xl border border-black/10 bg-white p-2 text-[#0B0D12] shadow-xl">
                     <div className="border-b border-black/10 px-3 py-2.5">
                       <div className="truncate text-sm font-bold text-[#0B0D12]">
                         {currentUser.fullName}
@@ -592,16 +599,16 @@ export default function LandingStory() {
                       <Link
                         href="/setting"
                         onClick={() => setUserMenuOpen(false)}
-                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-[#0B0D12] transition hover:bg-black/5"
+                        className="group flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-[#0B0D12] transition-colors duration-150 hover:bg-[#F37021]/10 hover:text-[#F37021]"
                       >
-                        <Settings className="h-4 w-4 text-black/60" />
+                        <Settings className="h-4 w-4 text-black/60 transition-colors group-hover:text-[#F37021]" />
                         <span>Cài đặt</span>
                       </Link>
 
                       <button
                         type="button"
                         onClick={handleLogout}
-                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-red-600 transition hover:bg-red-50"
+                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-red-600 transition-colors duration-150 hover:bg-red-50 hover:text-red-700"
                       >
                         <LogOut className="h-4 w-4" />
                         <span>Đăng xuất</span>
