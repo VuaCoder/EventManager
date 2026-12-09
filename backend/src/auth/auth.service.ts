@@ -70,9 +70,9 @@ export class AuthService {
       throw new UnauthorizedException('Thiếu Google access token.');
     }
 
-    const tokenInfoRes = await fetch(
+    const tokenInfoRes = (await fetch(
       `https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=${encodeURIComponent(googleAccessToken)}`,
-    );
+    )) as unknown as { ok: boolean; json: () => Promise<unknown> };
     if (!tokenInfoRes.ok) {
       throw new UnauthorizedException('Token Google không hợp lệ hoặc đã hết hạn.');
     }
@@ -90,9 +90,9 @@ export class AuthService {
       throw new UnauthorizedException('Token Google không thuộc ứng dụng này.');
     }
 
-    const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+    const userInfoRes = (await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
       headers: { Authorization: `Bearer ${googleAccessToken}` },
-    });
+    })) as unknown as { ok: boolean; json: () => Promise<unknown> };
     if (!userInfoRes.ok) {
       throw new UnauthorizedException('Không thể lấy thông tin tài khoản từ Google.');
     }
