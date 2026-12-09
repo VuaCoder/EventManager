@@ -58,7 +58,10 @@ export interface AttendanceUnlockRequestItem {
 export interface AttendanceSessionDetail {
   id: string;
   date: string;
+  clubId: string;
   clubName: string;
+  startTime: string;
+  endTime: string;
   isEditable: boolean;
   lockState: 'OPEN_TODAY' | 'UNLOCKED_BY_ADMIN' | 'LOCKED_AFTER_24H';
   expiresAt: string;
@@ -66,5 +69,58 @@ export interface AttendanceSessionDetail {
   unlockReason: string | null;
   records: AttendanceStudentRow[];
   unlockRequests: AttendanceUnlockRequestItem[];
+}
+
+export type SessionTypeValue = 'REGULAR' | 'MAKEUP';
+
+export type SessionStatusValue = 'SCHEDULED' | 'COMPLETED' | 'CANCELLED';
+
+export interface ScheduleClubOption {
+  id: string;
+  code: string;
+  name: string;
+  location: string | null;
+}
+
+export interface ScheduleSessionItem {
+  id: string;
+  clubId: string;
+  clubCode: string;
+  clubName: string;
+  location: string | null;
+  date: string;
+  startTime: string;
+  endTime: string;
+  type: SessionTypeValue;
+  status: SessionStatusValue;
+  topic: string | null;
+  notes: string | null;
+}
+
+export interface WeeklyScheduleResponse {
+  weekStart: string;
+  weekEnd: string;
+  clubs: ScheduleClubOption[];
+  sessions: ScheduleSessionItem[];
+}
+
+export interface CalendarClubItem {
+  id: string;
+  code: string;
+  name: string;
+  scheduleRule: string | null;
+}
+
+export interface CalendarSessionItem {
+  id: string;
+  date: string;
+  clubId: string;
+  clubName: string;
+  startTime: string;
+  endTime: string;
+  topic: string | null;
+  isEditable: boolean;
+  lockState: 'OPEN_TODAY' | 'UNLOCKED_BY_ADMIN' | 'LOCKED_AFTER_24H';
+  studentCount: number;
 }
 

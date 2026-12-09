@@ -38,11 +38,18 @@ const ATTENDANCE_ROLES = [
 export class AttendanceController {
   constructor(private readonly attendanceService: AttendanceService) {}
 
+  @Get('calendar')
+  @Roles(...ATTENDANCE_ROLES)
+  @ApiOperation({ summary: 'Lấy dữ liệu lịch các buổi học / CLB theo tháng' })
+  async getCalendar(@Query('month') month?: string) {
+    return this.attendanceService.getCalendarMonth(month);
+  }
+
   @Get('session')
   @Roles(...ATTENDANCE_ROLES)
-  @ApiOperation({ summary: 'Lấy hoặc khởi tạo buổi điểm danh theo ngày (mặc định hôm nay VN)' })
-  async getSession(@Query('date') date?: string) {
-    const session = await this.attendanceService.getOrCreateSessionByDate(date);
+  @ApiOperation({ summary: 'Lấy hoặc khởi tạo buổi điểm danh theo ngày và CLB' })
+  async getSession(@Query('date') date?: string, @Query('clubId') clubId?: string) {
+    const session = await this.attendanceService.getOrCreateSessionByDate(date, clubId);
     return { session };
   }
 

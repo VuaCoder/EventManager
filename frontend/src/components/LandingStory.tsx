@@ -197,12 +197,6 @@ export default function LandingStory() {
     }
     setCurrentUser(null);
     setUserMenuOpen(false);
-    notifyApi.success({
-      title: 'Đã đăng xuất',
-      description: 'Phiên đăng nhập của bạn đã được thu hồi an toàn.',
-      placement: 'topRight',
-      duration: 3,
-    });
   };
 
   useEffect(() => {
@@ -536,12 +530,6 @@ export default function LandingStory() {
             </a>
 
             <nav className="hidden items-center gap-7 text-sm font-medium text-black/75 md:flex">
-              <a href="#about" onClick={scrollToSection('#about')} className="transition hover:text-black">
-                Giới thiệu
-              </a>
-              <a href="#featured" onClick={scrollToSection('#featured')} className="transition hover:text-black">
-                Tính năng
-              </a>
               <button
                 type="button"
                 onClick={handleAttendanceClick}
@@ -549,9 +537,6 @@ export default function LandingStory() {
               >
                 Điểm danh
               </button>
-              <a href="#contact" onClick={scrollToSection('#contact')} className="transition hover:text-black">
-                Liên hệ
-              </a>
             </nav>
 
             {currentUser ? (
@@ -632,7 +617,7 @@ export default function LandingStory() {
 
         <div data-parallax-hero-text className="relative z-10 mx-auto mt-10 w-full max-w-[1440px] px-4 sm:px-8">
           <h1 className="font-display text-5xl font-bold tracking-tight text-white sm:text-7xl lg:text-[96px] lg:leading-[1.02]">
-            <WordReveal text="EVENTMANAGER" immediate />
+            <WordReveal text="EVENT MANAGEMENT" immediate />
           </h1>
           <div className="hero-fade mt-3 flex justify-end">
             <p className="max-w-[260px] text-right text-xs font-medium uppercase leading-relaxed tracking-wider text-white/75">
@@ -976,7 +961,7 @@ export default function LandingStory() {
         <div className="mx-auto max-w-[1440px]">
           <div className="text-center">
             <div className="font-display text-5xl font-bold tracking-tight text-white sm:text-7xl md:text-9xl">
-              <WordReveal text="EVENTMANAGER" />
+              <WordReveal text="EVENT MANAGEMENT" />
             </div>
           </div>
 

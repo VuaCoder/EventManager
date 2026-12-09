@@ -197,11 +197,6 @@ export default function LoginModal({ open, onClose, onAuthSuccess, notice }: Log
         return;
       }
 
-      notify(
-        'success',
-        'Đăng nhập thành công',
-        `Xin chào ${payload.user.fullName} (${payload.user.role}).`,
-      );
       onAuthSuccess(payload.user);
       setPassword('');
       onClose();
@@ -239,11 +234,6 @@ export default function LoginModal({ open, onClose, onAuthSuccess, notice }: Log
         return;
       }
 
-      notify(
-        'success',
-        'Đăng nhập Google thành công',
-        `Xin chào ${payload.user.fullName} (${payload.user.role}).`,
-      );
       onAuthSuccess(payload.user);
       onClose();
     } catch {

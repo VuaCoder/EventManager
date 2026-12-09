@@ -8,16 +8,17 @@ import {
   AttendanceStatusType,
   AttendanceStudentRow,
   AuthUser,
+  CalendarClubItem,
+  CalendarSessionItem,
   USER_ROLE_LABELS,
 } from '@scms/shared';
 import {
   ArrowLeft,
-  Calendar,
   Check,
-  Clock,
-  Download,
-  FileSpreadsheet,
+  ChevronLeft,
+  ChevronRight,
   Lock,
+  Plus,
   Search,
   Send,
   ShieldAlert,
@@ -37,59 +38,65 @@ const ALLOWED_ROLES = new Set([
   'HOMEROOM_TEACHER',
 ]);
 
+const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
 function getTodayVnDate(): string {
   return new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 }
 
-function AttendanceTableSkeleton() {
-  return (
-    <div className="divide-y divide-black/5 px-6 py-2">
-      {Array.from({ length: 6 }).map((_, idx) => (
-        <div
-          key={idx}
-          className="flex flex-wrap items-center justify-between gap-4 py-4 animate-pulse"
-        >
-          <div className="h-4 w-24 rounded-md bg-black/[0.08]" />
-          <div className="h-4 w-44 rounded-md bg-black/[0.08]" />
-          <div className="h-4 w-16 rounded-md bg-black/[0.06]" />
-          <div className="h-8 w-52 rounded-lg bg-black/[0.06]" />
-          <div className="h-8 w-44 rounded-xl bg-black/[0.08]" />
-        </div>
-      ))}
-    </div>
-  );
+function getMonthGrid(monthStr: string): Array<{ date: string | null; dayNum: number | null }> {
+  const [year, month] = monthStr.split('-').map(Number);
+  const firstDay = new Date(Date.UTC(year, month - 1, 1));
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  // Monday = 0 ... Sunday = 6
+  const startOffset = (firstDay.getUTCDay() + 6) % 7;
+
+  const cells: Array<{ date: string | null; dayNum: number | null }> = [];
+  for (let i = 0; i < startOffset; i += 1) {
+    cells.push({ date: null, dayNum: null });
+  }
+  for (let d = 1; d <= daysInMonth; d += 1) {
+    const date = `${monthStr}-${String(d).padStart(2, '0')}`;
+    cells.push({ date, dayNum: d });
+  }
+  while (cells.length % 7 !== 0) {
+    cells.push({ date: null, dayNum: null });
+  }
+  return cells;
 }
 
-function AttendancePageSkeleton() {
+function shiftMonth(monthStr: string, delta: number): string {
+  const [y, m] = monthStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function formatMonthLabel(monthStr: string): string {
+  const [y, m] = monthStr.split('-').map(Number);
+  return `Tháng ${m}, ${y}`;
+}
+
+function CalendarSkeleton() {
   return (
-    <div className="space-y-6 animate-pulse">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-black/10 bg-white p-5">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-40 rounded-xl bg-black/[0.08]" />
-          <div className="h-7 w-56 rounded-full bg-black/[0.06]" />
-        </div>
-        <div className="flex items-center gap-2.5">
-          <div className="h-9 w-36 rounded-xl bg-black/[0.08]" />
-          <div className="h-9 w-28 rounded-xl bg-black/[0.08]" />
+    <div className="animate-pulse space-y-5">
+      <div className="flex items-center justify-between">
+        <div className="h-8 w-44 rounded-xl bg-black/[0.08]" />
+        <div className="flex gap-2">
+          <div className="h-9 w-9 rounded-xl bg-black/[0.08]" />
+          <div className="h-9 w-24 rounded-xl bg-black/[0.08]" />
+          <div className="h-9 w-9 rounded-xl bg-black/[0.08]" />
         </div>
       </div>
-
-      <div className="rounded-3xl border-2 border-dashed border-black/10 bg-white p-8">
-        <div className="mx-auto h-12 w-12 rounded-2xl bg-black/[0.07]" />
-        <div className="mx-auto mt-3 h-4 w-72 rounded-md bg-black/[0.08]" />
-        <div className="mx-auto mt-2 h-3 w-56 rounded-md bg-black/[0.05]" />
-      </div>
-
-      <div className="overflow-hidden rounded-3xl border border-black/10 bg-white">
-        <div className="flex items-center justify-between border-b border-black/10 px-6 py-4">
-          <div className="flex gap-3">
-            <div className="h-7 w-24 rounded-lg bg-black/[0.07]" />
-            <div className="h-7 w-24 rounded-lg bg-black/[0.07]" />
-            <div className="h-7 w-28 rounded-lg bg-black/[0.07]" />
+      <div className="grid grid-cols-7 gap-2.5">
+        {Array.from({ length: 28 }).map((_, i) => (
+          <div
+            key={i}
+            className="h-28 rounded-2xl border border-black/5 bg-white p-3"
+          >
+            <div className="h-4 w-6 rounded bg-black/[0.08]" />
+            <div className="mt-3 h-7 w-full rounded-lg bg-black/[0.05]" />
           </div>
-          <div className="h-8 w-56 rounded-xl bg-black/[0.07]" />
-        </div>
-        <AttendanceTableSkeleton />
+        ))}
       </div>
     </div>
   );
@@ -100,10 +107,16 @@ export default function AttendancePage() {
   const [authChecked, setAuthChecked] = useState(false);
   const [loginModalOpen, setLoginModalOpen] = useState(false);
 
-  const [selectedDate, setSelectedDate] = useState<string>(getTodayVnDate);
-  const [session, setSession] = useState<AttendanceSessionDetail | null>(null);
+  const todayVn = useMemo(() => getTodayVnDate(), []);
+  const [currentMonth, setCurrentMonth] = useState<string>(() => todayVn.slice(0, 7));
+  const [clubs, setClubs] = useState<CalendarClubItem[]>([]);
+  const [calendarSessions, setCalendarSessions] = useState<CalendarSessionItem[]>([]);
+  const [loadingCalendar, setLoadingCalendar] = useState(false);
+
+  const [activeSession, setActiveSession] = useState<AttendanceSessionDetail | null>(null);
   const [loadingSession, setLoadingSession] = useState(false);
 
+  const [searchExpanded, setSearchExpanded] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [dragActive, setDragActive] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -114,6 +127,8 @@ export default function AttendancePage() {
   const [submittingUnlock, setSubmittingUnlock] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const detailSectionRef = useRef<HTMLDivElement>(null);
   const noteTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const [notifyApi, contextHolder] = notification.useNotification();
 
@@ -150,32 +165,33 @@ export default function AttendancePage() {
     fetchCurrentUser();
   }, [fetchCurrentUser]);
 
-  const loadSession = useCallback(
-    async (dateStr: string) => {
+  const loadCalendar = useCallback(
+    async (monthStr: string) => {
       if (!hasAttendanceRole) return;
-      setLoadingSession(true);
+      setLoadingCalendar(true);
       try {
         const res = await fetch(
-          `${API_BASE_URL}/attendance/session?date=${encodeURIComponent(dateStr)}`,
+          `${API_BASE_URL}/attendance/calendar?month=${encodeURIComponent(monthStr)}`,
           { credentials: 'include' },
         );
-        const data = (await res.json()) as {
-          session?: AttendanceSessionDetail;
-          message?: string;
-        };
-        if (!res.ok || !data.session) {
-          throw new Error(data.message || 'Không thể tải dữ liệu buổi điểm danh.');
+        if (!res.ok) {
+          throw new Error('Không thể tải lịch điểm danh.');
         }
-        setSession(data.session);
+        const data = (await res.json()) as {
+          clubs?: CalendarClubItem[];
+          sessions?: CalendarSessionItem[];
+        };
+        setClubs(data.clubs || []);
+        setCalendarSessions(data.sessions || []);
       } catch (err) {
         notifyApi.error({
-          title: 'Không tải được buổi điểm danh',
+          title: 'Lỗi tải lịch',
           description:
             err instanceof Error ? err.message : 'Vui lòng thử lại sau.',
           placement: 'topRight',
         });
       } finally {
-        setLoadingSession(false);
+        setLoadingCalendar(false);
       }
     },
     [hasAttendanceRole, notifyApi],
@@ -183,13 +199,47 @@ export default function AttendancePage() {
 
   useEffect(() => {
     if (authChecked && hasAttendanceRole) {
-      loadSession(selectedDate);
+      loadCalendar(currentMonth);
     }
-  }, [authChecked, hasAttendanceRole, selectedDate, loadSession]);
+  }, [authChecked, hasAttendanceRole, currentMonth, loadCalendar]);
+
+  const openSession = async (dateStr: string, clubId?: string) => {
+    setLoadingSession(true);
+    try {
+      const params = new URLSearchParams({ date: dateStr });
+      if (clubId) params.set('clubId', clubId);
+      const res = await fetch(
+        `${API_BASE_URL}/attendance/session?${params.toString()}`,
+        { credentials: 'include' },
+      );
+      const data = (await res.json()) as {
+        session?: AttendanceSessionDetail;
+        message?: string;
+      };
+      if (!res.ok || !data.session) {
+        throw new Error(data.message || 'Không thể mở danh sách lớp.');
+      }
+      setActiveSession(data.session);
+      setSearchQuery('');
+      setSearchExpanded(false);
+      loadCalendar(currentMonth);
+      setTimeout(() => {
+        detailSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    } catch (err) {
+      notifyApi.error({
+        title: 'Không mở được lớp học',
+        description: err instanceof Error ? err.message : 'Vui lòng thử lại.',
+        placement: 'topRight',
+      });
+    } finally {
+      setLoadingSession(false);
+    }
+  };
 
   const handleUploadFile = async (file: File) => {
-    if (!session) return;
-    if (!session.isEditable) {
+    if (!activeSession) return;
+    if (!activeSession.isEditable) {
       notifyApi.warning({
         title: 'Buổi điểm danh đã khóa',
         description:
@@ -215,7 +265,7 @@ export default function AttendancePage() {
       formData.append('file', file);
 
       const res = await fetch(
-        `${API_BASE_URL}/attendance/sessions/${session.id}/upload`,
+        `${API_BASE_URL}/attendance/sessions/${activeSession.id}/upload`,
         {
           method: 'POST',
           credentials: 'include',
@@ -230,8 +280,9 @@ export default function AttendancePage() {
         throw new Error(data.message || 'Tải danh sách lên thất bại.');
       }
 
-      setSession(data.session);
+      setActiveSession(data.session);
       setLastSavedAt(new Date().toLocaleTimeString('vi-VN'));
+      loadCalendar(currentMonth);
       notifyApi.success({
         title: 'Nhập danh sách thành công',
         description: data.message || 'Đã cập nhật danh sách học sinh.',
@@ -254,11 +305,11 @@ export default function AttendancePage() {
     studentId: string,
     payload: { status?: AttendanceStatusType; teacherNote?: string },
   ) => {
-    if (!session || !session.isEditable) return;
+    if (!activeSession || !activeSession.isEditable) return;
     setSavingStudentId(studentId);
     try {
       const res = await fetch(
-        `${API_BASE_URL}/attendance/sessions/${session.id}/records/${studentId}`,
+        `${API_BASE_URL}/attendance/sessions/${activeSession.id}/records/${studentId}`,
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -274,7 +325,7 @@ export default function AttendancePage() {
         throw new Error(data.message || 'Lưu điểm danh thất bại.');
       }
 
-      setSession((prev) =>
+      setActiveSession((prev) =>
         prev
           ? {
               ...prev,
@@ -288,23 +339,21 @@ export default function AttendancePage() {
     } catch (err) {
       notifyApi.error({
         title: 'Chưa lưu được thay đổi',
-        description:
-          err instanceof Error ? err.message : 'Vui lòng thử lại.',
+        description: err instanceof Error ? err.message : 'Vui lòng thử lại.',
         placement: 'topRight',
       });
-      loadSession(selectedDate);
     } finally {
       setSavingStudentId(null);
     }
   };
 
   const handleTogglePresence = (row: AttendanceStudentRow, present: boolean) => {
-    if (!session?.isEditable) return;
+    if (!activeSession?.isEditable) return;
     const nextStatus: AttendanceStatusType = present
       ? 'PRESENT'
       : 'ABSENT_UNEXCUSED';
 
-    setSession((prev) =>
+    setActiveSession((prev) =>
       prev
         ? {
             ...prev,
@@ -320,9 +369,9 @@ export default function AttendancePage() {
   };
 
   const handleNoteChange = (studentId: string, value: string) => {
-    if (!session?.isEditable) return;
+    if (!activeSession?.isEditable) return;
 
-    setSession((prev) =>
+    setActiveSession((prev) =>
       prev
         ? {
             ...prev,
@@ -344,7 +393,7 @@ export default function AttendancePage() {
   };
 
   const handleRequestUnlock = async () => {
-    if (!session || unlockReasonInput.trim().length < 5) {
+    if (!activeSession || unlockReasonInput.trim().length < 5) {
       notifyApi.warning({
         title: 'Thiếu lý do mở khóa',
         description: 'Vui lòng nhập lý do tối thiểu 5 ký tự để gửi Admin.',
@@ -356,7 +405,7 @@ export default function AttendancePage() {
     setSubmittingUnlock(true);
     try {
       const res = await fetch(
-        `${API_BASE_URL}/attendance/sessions/${session.id}/unlock-request`,
+        `${API_BASE_URL}/attendance/sessions/${activeSession.id}/unlock-request`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -371,7 +420,7 @@ export default function AttendancePage() {
       if (!res.ok || !data.session) {
         throw new Error(data.message || 'Gửi yêu cầu thất bại.');
       }
-      setSession(data.session);
+      setActiveSession(data.session);
       setUnlockReasonInput('');
       notifyApi.success({
         title: 'Đã gửi yêu cầu mở khóa',
@@ -391,7 +440,7 @@ export default function AttendancePage() {
   };
 
   const handleAdminUnlock = async (customReason?: string) => {
-    if (!session) return;
+    if (!activeSession) return;
     const reason = (customReason || unlockReasonInput).trim();
     if (reason.length < 5) {
       notifyApi.warning({
@@ -405,7 +454,7 @@ export default function AttendancePage() {
     setSubmittingUnlock(true);
     try {
       const res = await fetch(
-        `${API_BASE_URL}/attendance/sessions/${session.id}/unlock`,
+        `${API_BASE_URL}/attendance/sessions/${activeSession.id}/unlock`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -420,8 +469,9 @@ export default function AttendancePage() {
       if (!res.ok || !data.session) {
         throw new Error(data.message || 'Mở khóa thất bại.');
       }
-      setSession(data.session);
+      setActiveSession(data.session);
       setUnlockReasonInput('');
+      loadCalendar(currentMonth);
       notifyApi.success({
         title: 'Đã mở khóa buổi điểm danh',
         description:
@@ -439,84 +489,54 @@ export default function AttendancePage() {
     }
   };
 
+  const monthCells = useMemo(() => getMonthGrid(currentMonth), [currentMonth]);
+
+  const sessionsByDate = useMemo(() => {
+    const map: Record<string, CalendarSessionItem[]> = {};
+    for (const s of calendarSessions) {
+      if (!map[s.date]) map[s.date] = [];
+      map[s.date].push(s);
+    }
+    return map;
+  }, [calendarSessions]);
+
   const filteredRecords = useMemo(() => {
-    if (!session) return [];
+    if (!activeSession) return [];
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return session.records;
-    return session.records.filter(
+    if (!q) return activeSession.records;
+    return activeSession.records.filter(
       (r) =>
         r.mshs.toLowerCase().includes(q) ||
         r.fullName.toLowerCase().includes(q) ||
         r.className.toLowerCase().includes(q),
     );
-  }, [session, searchQuery]);
-
-  const stats = useMemo(() => {
-    const rows = session?.records || [];
-    const presentCount = rows.filter(
-      (r) => r.status === 'PRESENT' || r.status === 'LATE',
-    ).length;
-    return {
-      total: rows.length,
-      present: presentCount,
-      absent: rows.length - presentCount,
-    };
-  }, [session]);
+  }, [activeSession, searchQuery]);
 
   return (
     <div className="min-h-screen bg-[#FAF9F7] text-[#0B0D12]">
       {contextHolder}
 
-      {/* Top Navigation */}
-      <header className="sticky top-0 z-30 border-b border-black/10 bg-[#FAF9F7]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
-          <div className="flex items-center gap-4">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 rounded-xl border border-black/10 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B0D12] transition hover:border-black/25"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Trang chủ</span>
-            </Link>
-            <div>
-              <h1 className="font-display text-lg font-extrabold tracking-tight sm:text-xl">
-                Điểm Danh Học Sinh
-              </h1>
-              <p className="text-xs text-black/55">
-                {session?.clubName || 'CLB Sự kiện & Ngoại khóa FPT School Huế'}
-              </p>
-            </div>
-          </div>
+      {/* Header gọn gàng: không gạch dưới, nút quay lại expandable khi hover, không subtitle */}
+      <header className="mx-auto flex max-w-7xl items-center gap-4 px-5 pt-7 pb-3 sm:px-8">
+        <Link
+          href="/"
+          aria-label="Quay lại trang chủ"
+          className="group inline-flex h-10 items-center overflow-hidden rounded-full border border-black/15 bg-white px-2.5 text-xs font-semibold text-[#0B0D12] shadow-2xs transition-all duration-300 hover:border-[#F37021] hover:px-4"
+        >
+          <ArrowLeft className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:-translate-x-0.5" />
+          <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 group-hover:ml-2 group-hover:max-w-[90px] group-hover:opacity-100">
+            Trang chủ
+          </span>
+        </Link>
 
-          <div className="flex items-center gap-3">
-            {user ? (
-              <div className="flex items-center gap-2.5 rounded-xl border border-black/10 bg-white px-3.5 py-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#F37021] text-[11px] font-bold text-white">
-                  {user.fullName.charAt(0).toUpperCase()}
-                </span>
-                <div className="text-left leading-tight">
-                  <div className="text-xs font-bold">{user.fullName}</div>
-                  <div className="text-[11px] text-[#F37021]">
-                    {USER_ROLE_LABELS[user.role]}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setLoginModalOpen(true)}
-                className="cursor-pointer rounded-xl bg-[#0B0D12] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#F37021]"
-              >
-                Đăng nhập
-              </button>
-            )}
-          </div>
-        </div>
+        <h1 className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+          Điểm Danh Học Sinh
+        </h1>
       </header>
 
-      <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
+      <main className="mx-auto max-w-7xl px-5 py-5 sm:px-8">
         {!authChecked ? (
-          <AttendancePageSkeleton />
+          <CalendarSkeleton />
         ) : !user ? (
           <div className="mx-auto max-w-lg rounded-3xl border border-black/10 bg-white p-10 text-center shadow-xs">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F37021]/10 text-[#F37021]">
@@ -526,7 +546,7 @@ export default function AttendancePage() {
               Yêu cầu đăng nhập
             </h2>
             <p className="mt-2 text-sm text-black/60">
-              Vui lòng đăng nhập bằng tài khoản Giáo viên hoặc Quản lý CLB để truy cập bảng điểm danh.
+              Vui lòng đăng nhập bằng tài khoản Giáo viên hoặc Quản lý CLB để xem lịch và điểm danh.
             </p>
             <button
               type="button"
@@ -548,327 +568,440 @@ export default function AttendancePage() {
             </p>
           </div>
         ) : (
-          <div className="space-y-6">
-            {/* Toolbar: Date, Lock Status, Template & Export */}
-            <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-black/10 bg-white p-5 shadow-2xs">
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="flex items-center gap-2 rounded-xl border border-black/15 bg-[#FAF9F7] px-3.5 py-2 text-sm font-semibold">
-                  <Calendar className="h-4 w-4 text-[#F37021]" />
-                  <input
-                    type="date"
-                    value={selectedDate}
-                    onChange={(e) => setSelectedDate(e.target.value)}
-                    className="bg-transparent text-sm outline-none"
-                  />
-                </label>
+          <div className="space-y-8">
+            {/* Lịch các buổi học / CLB */}
+            <section className="rounded-3xl border border-black/10 bg-white p-5 shadow-2xs sm:p-6">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-lg font-bold capitalize">
+                  {formatMonthLabel(currentMonth)}
+                </h2>
 
-                {session && (
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                      session.lockState === 'LOCKED_AFTER_24H'
-                        ? 'bg-red-50 text-red-700 border border-red-200'
-                        : session.lockState === 'UNLOCKED_BY_ADMIN'
-                        ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    }`}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentMonth((m) => shiftMonth(m, -1))}
+                    aria-label="Tháng trước"
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-black/15 bg-white text-[#0B0D12] transition hover:border-black/35"
                   >
-                    {session.lockState === 'LOCKED_AFTER_24H' ? (
-                      <>
-                        <Lock className="h-3.5 w-3.5" />
-                        <span>Đã khóa sau 24h • Chỉ xem (View-only)</span>
-                      </>
-                    ) : session.lockState === 'UNLOCKED_BY_ADMIN' ? (
-                      <>
-                        <Unlock className="h-3.5 w-3.5" />
-                        <span>Admin đã mở khóa tạm thời</span>
-                      </>
-                    ) : (
-                      <>
-                        <Clock className="h-3.5 w-3.5" />
-                        <span>Đang mở trong ngày (Khóa lúc 23:59)</span>
-                      </>
-                    )}
-                  </span>
-                )}
-
-                {lastSavedAt && (
-                  <span className="text-xs font-medium text-emerald-700">
-                    • Đã lưu tự động lúc {lastSavedAt}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <a
-                  href={`${API_BASE_URL}/attendance/template`}
-                  className="inline-flex items-center gap-2 rounded-xl border border-black/15 bg-white px-4 py-2 text-xs font-semibold text-[#0B0D12] transition hover:border-black/30"
-                >
-                  <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                  <span>Tải file mẫu (.xlsx)</span>
-                </a>
-                {session && (
-                  <a
-                    href={`${API_BASE_URL}/attendance/sessions/${session.id}/export`}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#0B0D12] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#F37021]"
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentMonth(todayVn.slice(0, 7))}
+                    className="cursor-pointer rounded-xl border border-black/15 bg-[#FAF9F7] px-3.5 py-2 text-xs font-semibold text-[#0B0D12] transition hover:border-[#F37021] hover:text-[#F37021]"
                   >
-                    <Download className="h-4 w-4" />
-                    <span>Xuất Excel</span>
-                  </a>
-                )}
-              </div>
-            </section>
-
-            {/* Upload Dropzone (.csv / .xlsx) */}
-            {session?.isEditable && (
-              <section
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragActive(true);
-                }}
-                onDragLeave={() => setDragActive(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setDragActive(false);
-                  const file = e.dataTransfer.files?.[0];
-                  if (file) handleUploadFile(file);
-                }}
-                onClick={() => fileInputRef.current?.click()}
-                className={`cursor-pointer rounded-3xl border-2 border-dashed p-8 text-center transition ${
-                  dragActive
-                    ? 'border-[#F37021] bg-[#F37021]/5'
-                    : 'border-black/15 bg-white hover:border-[#F37021]/60'
-                }`}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".csv,.xlsx"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) handleUploadFile(file);
-                  }}
-                />
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F37021]/10 text-[#F37021]">
-                  <UploadCloud className="h-6 w-6" />
-                </div>
-                <p className="mt-3 font-display text-base font-bold">
-                  {uploading
-                    ? 'Đang nhập danh sách học sinh...'
-                    : 'Kéo thả file (.csv / .xlsx) vào đây hoặc bấm để chọn tệp'}
-                </p>
-                <p className="mt-1 text-xs text-black/55">
-                  Hỗ trợ cột: <strong>MSHS</strong>, <strong>Họ và tên</strong>,{' '}
-                  <strong>Lớp</strong>, <strong>Ghi chú</strong> (tùy chọn).
-                </p>
-              </section>
-            )}
-
-            {/* Lock Banner + Unlock Request / Admin Unlock */}
-            {session && !session.isEditable && (
-              <section className="rounded-3xl border border-red-200 bg-red-50/70 p-6">
-                <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-                  <div className="max-w-xl">
-                    <h2 className="flex items-center gap-2 font-display text-base font-bold text-red-900">
-                      <Lock className="h-4 w-4" />
-                      <span>Buổi điểm danh đã khóa sau 24 giờ</span>
-                    </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-red-900/75">
-                      Dữ liệu đang ở chế độ <strong>Chỉ xem (View-only)</strong>. Nếu cần chỉnh sửa lại, vui lòng gửi yêu cầu kèm lý do để <strong>SUPER_ADMIN</strong> hoặc <strong>CLUB_ADMIN</strong> xem xét mở khóa (ghi nhận vào AuditLog).
-                    </p>
-                  </div>
-
-                  <div className="flex w-full max-w-lg flex-col gap-2 sm:flex-row">
-                    <input
-                      type="text"
-                      value={unlockReasonInput}
-                      onChange={(e) => setUnlockReasonInput(e.target.value)}
-                      placeholder="Nhập lý do cần mở khóa điểm danh..."
-                      className="flex-1 rounded-xl border border-red-200 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-[#F37021]"
-                    />
-                    {isAdminRole ? (
-                      <button
-                        type="button"
-                        disabled={submittingUnlock}
-                        onClick={() => handleAdminUnlock()}
-                        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#0B0D12] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#F37021] disabled:opacity-60"
-                      >
-                        <Unlock className="h-3.5 w-3.5" />
-                        <span>Mở khóa ngay</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={submittingUnlock}
-                        onClick={handleRequestUnlock}
-                        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#F37021] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#d95d12] disabled:opacity-60"
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                        <span>Gửi yêu cầu mở khóa</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Danh sách AuditLog yêu cầu mở khóa cho Admin */}
-                {session.unlockRequests.length > 0 && (
-                  <div className="mt-5 border-t border-red-200/80 pt-4">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-red-900/80">
-                      Lịch sử yêu cầu mở khóa ({session.unlockRequests.length})
-                    </h3>
-                    <div className="mt-2.5 space-y-2">
-                      {session.unlockRequests.map((req) => (
-                        <div
-                          key={req.id}
-                          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200/70 bg-white px-4 py-2.5 text-xs"
-                        >
-                          <div>
-                            <span className="font-bold">{req.requestedByName}</span>{' '}
-                            <span className="text-black/50">({req.requestedByEmail})</span>
-                            <span className="mx-2 text-black/30">•</span>
-                            <span className="text-black/80">{req.reason}</span>
-                          </div>
-                          {isAdminRole && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleAdminUnlock(`Duyệt yêu cầu của ${req.requestedByName}: ${req.reason}`)
-                              }
-                              className="cursor-pointer rounded-lg bg-[#0B0D12] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#F37021]"
-                            >
-                              Duyệt & Mở khóa
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </section>
-            )}
-
-            {/* Attendance Table */}
-            <section className="overflow-hidden rounded-3xl border border-black/10 bg-white shadow-2xs">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-black/10 px-6 py-4">
-                <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-                  <span className="rounded-lg bg-black/5 px-3 py-1.5">
-                    Tổng số: <strong>{stats.total}</strong>
-                  </span>
-                  <span className="rounded-lg bg-emerald-50 px-3 py-1.5 text-emerald-700">
-                    Có mặt: <strong>{stats.present}</strong>
-                  </span>
-                  <span className="rounded-lg bg-red-50 px-3 py-1.5 text-red-700">
-                    Không có mặt: <strong>{stats.absent}</strong>
-                  </span>
-                </div>
-
-                <div className="flex items-center rounded-xl border border-black/15 bg-[#FAF9F7] px-3 py-2">
-                  <Search className="mr-2 h-3.5 w-3.5 text-black/40" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Tìm MSHS, họ tên hoặc lớp..."
-                    className="w-56 bg-transparent text-xs outline-none"
-                  />
+                    Hôm nay
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentMonth((m) => shiftMonth(m, 1))}
+                    aria-label="Tháng sau"
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-black/15 bg-white text-[#0B0D12] transition hover:border-black/35"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
                 </div>
               </div>
 
-              {loadingSession ? (
-                <AttendanceTableSkeleton />
-              ) : filteredRecords.length === 0 ? (
-                <div className="p-12 text-center text-sm text-black/55">
-                  Chưa có học sinh nào trong buổi điểm danh ngày {selectedDate}. Hãy tải lên file .csv hoặc .xlsx ở trên.
-                </div>
+              {loadingCalendar ? (
+                <CalendarSkeleton />
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-black/10 bg-[#FAF9F7] text-xs font-bold uppercase tracking-wider text-black/60">
-                        <th className="px-6 py-3.5">MSHS</th>
-                        <th className="px-6 py-3.5">Họ và tên</th>
-                        <th className="px-6 py-3.5">Lớp</th>
-                        <th className="px-6 py-3.5">Ghi chú</th>
-                        <th className="px-6 py-3.5 text-right">Có mặt / Không có mặt</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-black/5">
-                      {filteredRecords.map((row) => {
-                        const isPresent =
-                          row.status === 'PRESENT' || row.status === 'LATE';
+                <>
+                  <div className="grid grid-cols-7 gap-2 pb-2 text-center text-xs font-bold uppercase tracking-wider text-black/50">
+                    {WEEKDAYS.map((day) => (
+                      <div key={day}>{day}</div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-7 gap-2">
+                    {monthCells.map((cell, idx) => {
+                      if (!cell.date || !cell.dayNum) {
                         return (
-                          <tr
-                            key={row.studentId}
-                            className="transition hover:bg-black/[0.015]"
-                          >
-                            <td className="whitespace-nowrap px-6 py-4 font-mono text-xs font-bold text-[#0B0D12]">
-                              {row.mshs}
-                            </td>
-                            <td className="whitespace-nowrap px-6 py-4 font-semibold">
-                              {row.fullName}
-                            </td>
-                            <td className="whitespace-nowrap px-6 py-4 text-xs font-medium text-black/70">
-                              {row.className}
-                            </td>
-                            <td className="min-w-[220px] px-6 py-3">
-                              <input
-                                type="text"
-                                disabled={!session?.isEditable}
-                                value={row.teacherNote || ''}
-                                onChange={(e) =>
-                                  handleNoteChange(row.studentId, e.target.value)
-                                }
-                                placeholder={
-                                  session?.isEditable
-                                    ? 'Nhập ghi chú...'
-                                    : 'Không có ghi chú'
-                                }
-                                className="w-full rounded-lg border border-black/10 bg-[#FAF9F7] px-3 py-1.5 text-xs outline-none focus:border-[#F37021] disabled:cursor-not-allowed disabled:opacity-70"
-                              />
-                            </td>
-                            <td className="whitespace-nowrap px-6 py-3 text-right">
-                              <div className="inline-flex items-center gap-1.5 rounded-xl border border-black/10 bg-[#FAF9F7] p-1">
-                                <button
-                                  type="button"
-                                  disabled={!session?.isEditable}
-                                  onClick={() => handleTogglePresence(row, true)}
-                                  className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed ${
-                                    isPresent
-                                      ? 'bg-emerald-600 text-white shadow-2xs'
-                                      : 'text-black/60 hover:text-black'
-                                  }`}
-                                >
-                                  <Check className="h-3.5 w-3.5" />
-                                  <span>Có mặt</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={!session?.isEditable}
-                                  onClick={() => handleTogglePresence(row, false)}
-                                  className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed ${
-                                    !isPresent
-                                      ? 'bg-red-600 text-white shadow-2xs'
-                                      : 'text-black/60 hover:text-black'
-                                  }`}
-                                >
-                                  <X className="h-3.5 w-3.5" />
-                                  <span>Không có mặt</span>
-                                </button>
-                              </div>
-                              {savingStudentId === row.studentId && (
-                                <span className="ml-2 text-[11px] text-black/45">
-                                  Đang lưu...
-                                </span>
-                              )}
-                            </td>
-                          </tr>
+                          <div
+                            key={`empty-${idx}`}
+                            className="min-h-[104px] rounded-2xl bg-[#FAF9F7]/60"
+                          />
                         );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                      }
+
+                      const daySessions = sessionsByDate[cell.date] || [];
+                      const isToday = cell.date === todayVn;
+                      const isSelectedDate = activeSession?.date === cell.date;
+
+                      return (
+                        <div
+                          key={cell.date}
+                          className={`flex min-h-[112px] flex-col justify-between rounded-2xl border p-2.5 transition ${
+                            isSelectedDate
+                              ? 'border-[#F37021] bg-orange-50/35'
+                              : isToday
+                              ? 'border-[#0B0D12]/35 bg-[#FAF9F7]'
+                              : 'border-black/10 bg-white hover:border-black/25'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span
+                              className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                                isToday
+                                  ? 'bg-[#F37021] text-white'
+                                  : 'text-[#0B0D12]'
+                              }`}
+                            >
+                              {cell.dayNum}
+                            </span>
+
+                            {daySessions.length === 0 && (
+                              <button
+                                type="button"
+                                onClick={() => openSession(cell.date!, clubs[0]?.id)}
+                                title="Mở điểm danh ngày này"
+                                className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg text-black/35 transition hover:bg-[#F37021]/10 hover:text-[#F37021]"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="mt-2 space-y-1.5">
+                            {daySessions.map((item) => {
+                              const isActiveItem = activeSession?.id === item.id;
+                              return (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  onClick={() => openSession(item.date, item.clubId)}
+                                  className={`w-full cursor-pointer rounded-xl px-2 py-1.5 text-left transition ${
+                                    isActiveItem
+                                      ? 'bg-[#0B0D12] text-white'
+                                      : item.isEditable
+                                      ? 'bg-orange-50 text-[#0B0D12] hover:bg-orange-100'
+                                      : 'bg-black/[0.05] text-black/75 hover:bg-black/10'
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-1 text-[10px] font-bold opacity-80">
+                                    <span>
+                                      {item.startTime}–{item.endTime}
+                                    </span>
+                                    {!item.isEditable && (
+                                      <Lock className="h-2.5 w-2.5 shrink-0" />
+                                    )}
+                                  </div>
+                                  <div className="mt-0.5 truncate text-[11px] font-bold">
+                                    {item.clubName}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
               )}
             </section>
+
+            {/* Chi tiết buổi học khi bấm vào ô lịch */}
+            {(loadingSession || activeSession) && (
+              <div ref={detailSectionRef} className="space-y-6">
+                {loadingSession ? (
+                  <div className="animate-pulse rounded-3xl border border-black/10 bg-white p-8">
+                    <div className="h-5 w-60 rounded bg-black/[0.08]" />
+                    <div className="mt-4 h-28 rounded-2xl bg-black/[0.05]" />
+                  </div>
+                ) : activeSession ? (
+                  <>
+                    {/* Header nhỏ của buổi đang chọn */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+                      <div className="flex items-center gap-3">
+                        <h3 className="font-display text-lg font-bold">
+                          {activeSession.clubName} • {activeSession.date}
+                        </h3>
+                        {lastSavedAt && (
+                          <span className="text-xs font-medium text-emerald-700">
+                            Đã lưu lúc {lastSavedAt}
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveSession(null)}
+                        className="cursor-pointer rounded-xl border border-black/10 bg-white px-3 py-1.5 text-xs font-semibold text-black/70 transition hover:text-black"
+                      >
+                        Đóng
+                      </button>
+                    </div>
+
+                    {/* Khung Upload Drag & Drop (.csv / .xlsx) khi buổi còn mở */}
+                    {activeSession.isEditable && (
+                      <section
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setDragActive(true);
+                        }}
+                        onDragLeave={() => setDragActive(false)}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          setDragActive(false);
+                          const file = e.dataTransfer.files?.[0];
+                          if (file) handleUploadFile(file);
+                        }}
+                        onClick={() => fileInputRef.current?.click()}
+                        className={`cursor-pointer rounded-3xl border-2 border-dashed p-8 text-center transition ${
+                          dragActive
+                            ? 'border-[#F37021] bg-[#F37021]/5'
+                            : 'border-black/15 bg-white hover:border-[#F37021]/60'
+                        }`}
+                      >
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept=".csv,.xlsx"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) handleUploadFile(file);
+                          }}
+                        />
+                        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F37021]/10 text-[#F37021]">
+                          <UploadCloud className="h-6 w-6" />
+                        </div>
+                        <p className="mt-3 font-display text-base font-bold">
+                          {uploading
+                            ? 'Đang nhập danh sách học sinh...'
+                            : 'Kéo thả file (.csv / .xlsx) vào đây hoặc bấm để chọn tệp'}
+                        </p>
+                      </section>
+                    )}
+
+                    {/* Thông báo khóa sau 24h & gửi yêu cầu mở khóa */}
+                    {!activeSession.isEditable && (
+                      <section className="rounded-3xl border border-red-200 bg-red-50/70 p-6">
+                        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+                          <div className="max-w-xl">
+                            <h4 className="flex items-center gap-2 font-display text-base font-bold text-red-900">
+                              <Lock className="h-4 w-4" />
+                              <span>Buổi điểm danh đã khóa sau 24 giờ (Chỉ xem)</span>
+                            </h4>
+                            <p className="mt-1 text-xs leading-relaxed text-red-900/75">
+                              Nếu cần chỉnh sửa lại, vui lòng gửi yêu cầu kèm lý do để <strong>SUPER_ADMIN</strong> hoặc <strong>CLUB_ADMIN</strong> mở khóa (ghi nhận vào AuditLog).
+                            </p>
+                          </div>
+
+                          <div className="flex w-full max-w-lg flex-col gap-2 sm:flex-row">
+                            <input
+                              type="text"
+                              value={unlockReasonInput}
+                              onChange={(e) => setUnlockReasonInput(e.target.value)}
+                              placeholder="Nhập lý do cần mở khóa điểm danh..."
+                              className="flex-1 rounded-xl border border-red-200 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-[#F37021]"
+                            />
+                            {isAdminRole ? (
+                              <button
+                                type="button"
+                                disabled={submittingUnlock}
+                                onClick={() => handleAdminUnlock()}
+                                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#0B0D12] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#F37021] disabled:opacity-60"
+                              >
+                                <Unlock className="h-3.5 w-3.5" />
+                                <span>Mở khóa ngay</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={submittingUnlock}
+                                onClick={handleRequestUnlock}
+                                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#F37021] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#d95d12] disabled:opacity-60"
+                              >
+                                <Send className="h-3.5 w-3.5" />
+                                <span>Gửi yêu cầu mở khóa</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {activeSession.unlockRequests.length > 0 && (
+                          <div className="mt-5 border-t border-red-200/80 pt-4">
+                            <div className="space-y-2">
+                              {activeSession.unlockRequests.map((req) => (
+                                <div
+                                  key={req.id}
+                                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200/70 bg-white px-4 py-2.5 text-xs"
+                                >
+                                  <div>
+                                    <span className="font-bold">{req.requestedByName}</span>{' '}
+                                    <span className="text-black/50">({req.requestedByEmail})</span>
+                                    <span className="mx-2 text-black/30">•</span>
+                                    <span className="text-black/80">{req.reason}</span>
+                                  </div>
+                                  {isAdminRole && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleAdminUnlock(
+                                          `Duyệt yêu cầu của ${req.requestedByName}: ${req.reason}`,
+                                        )
+                                      }
+                                      className="cursor-pointer rounded-lg bg-[#0B0D12] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#F37021]"
+                                    >
+                                      Duyệt & Mở khóa
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </section>
+                    )}
+
+                    {/* Chỉ hiện bảng danh sách sau khi đã upload / có học sinh */}
+                    {activeSession.records.length > 0 && (
+                      <section className="overflow-hidden rounded-3xl border border-black/10 bg-white shadow-2xs">
+                        {/* Thanh tìm kiếm expandable độ tương phản cao */}
+                        <div className="flex items-center justify-end border-b border-black/10 px-6 py-4">
+                          <div
+                            className={`flex items-center overflow-hidden rounded-xl border transition-all duration-300 ${
+                              searchExpanded
+                                ? 'w-72 border-[#0B0D12] bg-white px-3.5 py-2 shadow-xs'
+                                : 'w-10 cursor-pointer border-black/25 bg-white p-2.5 hover:border-[#0B0D12]'
+                            }`}
+                            onClick={() => {
+                              if (!searchExpanded) {
+                                setSearchExpanded(true);
+                                setTimeout(() => searchInputRef.current?.focus(), 60);
+                              }
+                            }}
+                          >
+                            <Search className="h-4 w-4 shrink-0 text-[#0B0D12]" />
+                            {searchExpanded && (
+                              <>
+                                <input
+                                  ref={searchInputRef}
+                                  type="text"
+                                  value={searchQuery}
+                                  onChange={(e) => setSearchQuery(e.target.value)}
+                                  placeholder="Tìm MSHS, họ tên hoặc lớp..."
+                                  className="ml-2.5 w-full bg-transparent text-xs font-medium text-[#0B0D12] placeholder:text-black/50 outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSearchQuery('');
+                                    setSearchExpanded(false);
+                                  }}
+                                  aria-label="Đóng tìm kiếm"
+                                  className="ml-1.5 cursor-pointer text-black/50 hover:text-[#0B0D12]"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="overflow-x-auto">
+                          <table className="w-full border-collapse text-left text-sm">
+                            <thead>
+                              <tr className="border-b border-black/10 bg-[#FAF9F7] text-xs font-bold uppercase tracking-wider text-black/70">
+                                <th className="px-6 py-3.5">MSHS</th>
+                                <th className="px-6 py-3.5">Họ và tên</th>
+                                <th className="px-6 py-3.5">Lớp</th>
+                                <th className="px-6 py-3.5">Ghi chú</th>
+                                <th className="px-6 py-3.5 text-right">
+                                  Có mặt / Không có mặt
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-black/5">
+                              {filteredRecords.map((row) => {
+                                const isPresent =
+                                  row.status === 'PRESENT' || row.status === 'LATE';
+                                return (
+                                  <tr
+                                    key={row.studentId}
+                                    className="transition hover:bg-black/[0.015]"
+                                  >
+                                    <td className="whitespace-nowrap px-6 py-4 font-mono text-xs font-bold text-[#0B0D12]">
+                                      {row.mshs}
+                                    </td>
+                                    <td className="whitespace-nowrap px-6 py-4 font-semibold">
+                                      {row.fullName}
+                                    </td>
+                                    <td className="whitespace-nowrap px-6 py-4 text-xs font-medium text-black/75">
+                                      {row.className}
+                                    </td>
+                                    <td className="min-w-[220px] px-6 py-3">
+                                      <input
+                                        type="text"
+                                        disabled={!activeSession.isEditable}
+                                        value={row.teacherNote || ''}
+                                        onChange={(e) =>
+                                          handleNoteChange(
+                                            row.studentId,
+                                            e.target.value,
+                                          )
+                                        }
+                                        placeholder={
+                                          activeSession.isEditable
+                                            ? 'Nhập ghi chú...'
+                                            : 'Không có ghi chú'
+                                        }
+                                        className="w-full rounded-lg border border-black/15 bg-[#FAF9F7] px-3 py-1.5 text-xs text-[#0B0D12] outline-none focus:border-[#F37021] disabled:cursor-not-allowed disabled:opacity-70"
+                                      />
+                                    </td>
+                                    <td className="whitespace-nowrap px-6 py-3 text-right">
+                                      <div className="inline-flex items-center gap-1.5 rounded-xl border border-black/10 bg-[#FAF9F7] p-1">
+                                        <button
+                                          type="button"
+                                          disabled={!activeSession.isEditable}
+                                          onClick={() =>
+                                            handleTogglePresence(row, true)
+                                          }
+                                          className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed ${
+                                            isPresent
+                                              ? 'bg-emerald-600 text-white shadow-2xs'
+                                              : 'text-black/65 hover:text-black'
+                                          }`}
+                                        >
+                                          <Check className="h-3.5 w-3.5" />
+                                          <span>Có mặt</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={!activeSession.isEditable}
+                                          onClick={() =>
+                                            handleTogglePresence(row, false)
+                                          }
+                                          className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed ${
+                                            !isPresent
+                                              ? 'bg-red-600 text-white shadow-2xs'
+                                              : 'text-black/65 hover:text-black'
+                                          }`}
+                                        >
+                                          <X className="h-3.5 w-3.5" />
+                                          <span>Không có mặt</span>
+                                        </button>
+                                      </div>
+                                      {savingStudentId === row.studentId && (
+                                        <span className="ml-2 text-[11px] text-black/45">
+                                          Đang lưu...
+                                        </span>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </section>
+                    )}
+                  </>
+                ) : null}
+              </div>
+            )}
           </div>
         )}
       </main>
@@ -885,4 +1018,3 @@ export default function AttendancePage() {
     </div>
   );
 }
-

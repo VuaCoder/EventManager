@@ -10,6 +10,8 @@ import {
   AttendanceStatusType,
   AttendanceStudentRow,
   AttendanceUnlockRequestItem,
+  CalendarClubItem,
+  CalendarSessionItem,
 } from '@scms/shared';
 import ExcelJS from 'exceljs';
 import { PrismaService } from '../prisma/prisma.service';
@@ -107,10 +109,68 @@ export class AttendanceService {
     return createdClub.id;
   }
 
-  async getOrCreateSessionByDate(dateInput?: string): Promise<AttendanceSessionDetail> {
+  async getCalendarMonth(monthInput?: string): Promise<{
+    month: string;
+    clubs: CalendarClubItem[];
+    sessions: CalendarSessionItem[];
+  }> {
+    await this.ensureDefaultClubId();
+    const monthStr =
+      monthInput && /^\d{4}-\d{2}$/.test(monthInput)
+        ? monthInput
+        : this.getVnDateString().slice(0, 7);
+
+    const [yearNum, monthNum] = monthStr.split('-').map(Number);
+    const lastDay = new Date(Date.UTC(yearNum, monthNum, 0)).getUTCDate();
+    const startUtc = new Date(`${monthStr}-01T00:00:00.000+07:00`);
+    const endUtc = new Date(
+      `${monthStr}-${String(lastDay).padStart(2, '0')}T23:59:59.999+07:00`,
+    );
+
+    const [clubs, sessions] = await Promise.all([
+      this.prisma.club.findMany({
+        where: { isActive: true },
+        orderBy: { name: 'asc' },
+        select: { id: true, code: true, name: true, scheduleRule: true },
+      }),
+      this.prisma.session.findMany({
+        where: { sessionDate: { gte: startUtc, lte: endUtc } },
+        include: {
+          club: { select: { name: true } },
+          _count: { select: { attendanceRecords: true } },
+        },
+        orderBy: [{ sessionDate: 'asc' }, { startTime: 'asc' }],
+      }),
+    ]);
+
+    return {
+      month: monthStr,
+      clubs,
+      sessions: sessions.map((s) => {
+        const lock = this.computeLockState(s);
+        return {
+          id: s.id,
+          date: this.getVnDateString(s.sessionDate),
+          clubId: s.clubId,
+          clubName: s.club.name,
+          startTime: s.startTime,
+          endTime: s.endTime,
+          topic: s.topic,
+          isEditable: lock.isEditable,
+          lockState: lock.lockState,
+          studentCount: s._count.attendanceRecords,
+        };
+      }),
+    };
+  }
+
+  async getOrCreateSessionByDate(
+    dateInput?: string,
+    clubIdInput?: string,
+  ): Promise<AttendanceSessionDetail> {
     const dateStr = dateInput || this.getVnDateString();
     const { startUtc, endUtc } = this.getVnDayBounds(dateStr);
-    const clubId = await this.ensureDefaultClubId();
+    const clubId = clubIdInput || (await this.ensureDefaultClubId());
 
     let session = await this.prisma.session.findFirst({
       where: {
@@ -125,8 +185,8 @@ export class AttendanceService {
         data: {
           clubId,
           sessionDate: startUtc,
-          startTime: '00:00',
-          endTime: '23:59',
+          startTime: '08:00',
+          endTime: '09:30',
           topic: `Điểm danh ngày ${dateStr}`,
         },
         include: { club: true },
@@ -194,7 +254,10 @@ export class AttendanceService {
     return {
       id: session.id,
       date: this.getVnDateString(session.sessionDate),
+      clubId: session.clubId,
       clubName: session.club.name,
+      startTime: session.startTime,
+      endTime: session.endTime,
       isEditable,
       lockState,
       expiresAt,
