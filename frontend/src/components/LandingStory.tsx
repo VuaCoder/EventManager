@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
@@ -100,7 +101,10 @@ export default function LandingStory() {
   const [timelineDir, setTimelineDir] = useState<1 | -1>(1);
   const [hoveredService, setHoveredService] = useState<number | null>(null);
   const [cursorVisible, setCursorVisible] = useState(false);
+  const router = useRouter();
   const [loginOpen, setLoginOpen] = useState(false);
+  const [loginNotice, setLoginNotice] = useState<string | undefined>(undefined);
+  const [redirectToAttendance, setRedirectToAttendance] = useState(false);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [newsletterEmail, setNewsletterEmail] = useState('');
@@ -108,6 +112,31 @@ export default function LandingStory() {
 
   const userMenuRef = useRef<HTMLDivElement>(null);
   const [notifyApi, contextHolder] = notification.useNotification();
+
+  const handleAttendanceClick = () => {
+    const allowedRoles = new Set([
+      'SUPER_ADMIN',
+      'CLUB_ADMIN',
+      'CLUB_TEACHER',
+      'HOMEROOM_TEACHER',
+    ]);
+    if (!currentUser) {
+      setLoginNotice('Vui lòng đăng nhập để sử dụng chức năng Điểm danh.');
+      setRedirectToAttendance(true);
+      setLoginOpen(true);
+      return;
+    }
+    if (!allowedRoles.has(currentUser.role)) {
+      notifyApi.warning({
+        title: 'Chưa có quyền truy cập',
+        description: 'Tài khoản của bạn chưa được cấp quyền Giáo viên hoặc Quản lý CLB để điểm danh.',
+        placement: 'topRight',
+        duration: 4,
+      });
+      return;
+    }
+    router.push('/attendance');
+  };
 
   // Check current session via HttpOnly Cookie on mount
   useEffect(() => {
@@ -506,6 +535,13 @@ export default function LandingStory() {
               <a href="#featured" onClick={scrollToSection('#featured')} className="transition hover:text-black">
                 Tính năng
               </a>
+              <button
+                type="button"
+                onClick={handleAttendanceClick}
+                className="cursor-pointer transition hover:text-[#F37021]"
+              >
+                Điểm danh
+              </button>
               <a href="#contact" onClick={scrollToSection('#contact')} className="transition hover:text-black">
                 Liên hệ
               </a>
@@ -1022,8 +1058,20 @@ export default function LandingStory() {
 
       <LoginModal
         open={loginOpen}
-        onClose={() => setLoginOpen(false)}
-        onAuthSuccess={(user) => setCurrentUser(user)}
+        notice={loginNotice}
+        onClose={() => {
+          setLoginOpen(false);
+          setLoginNotice(undefined);
+          setRedirectToAttendance(false);
+        }}
+        onAuthSuccess={(user) => {
+          setCurrentUser(user);
+          if (redirectToAttendance) {
+            setRedirectToAttendance(false);
+            setLoginNotice(undefined);
+            router.push('/attendance');
+          }
+        }}
       />
     </div>
   );

@@ -241,17 +241,20 @@ model ClubEnrollment {
 }
 
 model Session {
-  id          String        @id @default(uuid())
-  clubId      String
-  sessionDate DateTime
-  startTime   String
-  endTime     String
-  type        SessionType   @default(REGULAR)
-  status      SessionStatus @default(SCHEDULED)
-  topic       String?
-  notes       String?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  id            String        @id @default(uuid())
+  clubId        String
+  sessionDate   DateTime
+  startTime     String
+  endTime       String
+  type          SessionType   @default(REGULAR)
+  status        SessionStatus @default(SCHEDULED)
+  topic         String?
+  notes         String?
+  unlockedUntil DateTime?
+  unlockedById  String?
+  unlockReason  String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
   club              Club               @relation(fields: [clubId], references: [id], onDelete: Cascade)
   attendanceRecords AttendanceRecord[]

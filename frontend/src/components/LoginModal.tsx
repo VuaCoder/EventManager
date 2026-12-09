@@ -18,6 +18,7 @@ interface LoginModalProps {
   open: boolean;
   onClose: () => void;
   onAuthSuccess: (user: AuthUser) => void;
+  notice?: string;
 }
 
 function GoogleLoginButton({
@@ -74,7 +75,7 @@ function GoogleIcon() {
   );
 }
 
-export default function LoginModal({ open, onClose, onAuthSuccess }: LoginModalProps) {
+export default function LoginModal({ open, onClose, onAuthSuccess, notice }: LoginModalProps) {
   const [rendered, setRendered] = useState(open);
   const backdropRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -301,6 +302,11 @@ export default function LoginModal({ open, onClose, onAuthSuccess }: LoginModalP
             <h2 className="text-center font-display text-2xl font-bold text-[#0B0D12]">
               Chào mừng trở lại
             </h2>
+            {notice && (
+              <div className="mt-3 rounded-xl border border-[#F37021]/30 bg-[#F37021]/10 px-3.5 py-2.5 text-center text-xs font-medium text-[#9A3D08]">
+                {notice}
+              </div>
+            )}
 
             <form onSubmit={handleSubmit} autoComplete="off" className="mt-7 space-y-4">
               <div>
