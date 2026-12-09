@@ -92,26 +92,48 @@ enum MediaPostStatus {
 // =============================================================================
 
 model User {
-  id            String   @id @default(uuid())
-  email         String   @unique
-  googleId      String?  @unique
-  fullName      String
-  avatarUrl     String?
-  role          UserRole @default(CLUB_TEACHER)
-  isActive      Boolean  @default(true)
-  homeroomClass String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id                 String   @id @default(uuid())
+  email              String   @unique
+  googleId           String?  @unique
+  passwordHash       String?
+  mustChangePassword Boolean  @default(false)
+  fullName           String
+  avatarUrl          String?
+  role               UserRole @default(CLUB_TEACHER)
+  isActive           Boolean  @default(true)
+  homeroomClass      String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
-  clubAssignments       ClubTeacher[]
-  markedAttendances     AttendanceRecord[]       @relation("AttendanceMarkedBy")
-  reviewedDismissals    DismissalChangeRequest[] @relation("DismissalReviewedBy")
-  confirmedHandovers    HandoverLog[]            @relation("HandoverConfirmedBy")
-  authoredMediaPosts    MediaPost[]              @relation("MediaPostAuthor")
-  approvedMediaPosts    MediaPost[]              @relation("MediaPostApprover")
-  auditLogs             AuditLog[]
+  sessions           UserSession[]
+  clubAssignments    ClubTeacher[]
+  markedAttendances  AttendanceRecord[]       @relation("AttendanceMarkedBy")
+  reviewedDismissals DismissalChangeRequest[] @relation("DismissalReviewedBy")
+  confirmedHandovers HandoverLog[]            @relation("HandoverConfirmedBy")
+  authoredMediaPosts MediaPost[]              @relation("MediaPostAuthor")
+  approvedMediaPosts MediaPost[]              @relation("MediaPostApprover")
+  auditLogs          AuditLog[]
 
   @@index([role, isActive])
+}
+
+model UserSession {
+  id               String    @id @default(uuid())
+  userId           String
+  accessJti        String    @unique
+  refreshJti       String    @unique
+  refreshTokenHash String
+  ipAddress        String?
+  userAgent        String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
 }
 
 model AcademicYear {
@@ -360,9 +382,24 @@ model MediaPost {
   club        Club?                 @relation(fields: [clubId], references: [id], onDelete: SetNull)
   author      User                  @relation("MediaPostAuthor", fields: [authorId], references: [id], onDelete: Restrict)
   approver    User?                 @relation("MediaPostApprover", fields: [approverId], references: [id], onDelete: SetNull)
+  assets      MediaAsset[]
   studentTags MediaPostStudentTag[]
 
   @@index([status, createdAt])
+}
+
+model MediaAsset {
+  id                 String   @id @default(uuid())
+  mediaPostId        String
+  cloudinaryPublicId String
+  imageUrl           String
+  caption            String?
+  sortOrder          Int      @default(0)
+  createdAt          DateTime @default(now())
+
+  mediaPost MediaPost @relation(fields: [mediaPostId], references: [id], onDelete: Cascade)
+
+  @@index([mediaPostId, sortOrder])
 }
 
 model MediaPostStudentTag {

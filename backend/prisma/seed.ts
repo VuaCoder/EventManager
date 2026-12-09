@@ -1,9 +1,69 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, UserRole } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log('Seeding SCMS database...');
+
+  const testPasswordHash = await bcrypt.hash('FptHue@2026', 10);
+
+  const testUsers = [
+    {
+      email: 'superadmin@fpt.edu.vn',
+      fullName: 'Nguyễn Quản Trị',
+      role: UserRole.SUPER_ADMIN,
+    },
+    {
+      email: 'clubadmin@fpt.edu.vn',
+      fullName: 'Trần Điều Hành CLB',
+      role: UserRole.CLUB_ADMIN,
+    },
+    {
+      email: 'teacher@fpt.edu.vn',
+      fullName: 'Lê Giáo Viên CLB',
+      role: UserRole.CLUB_TEACHER,
+    },
+    {
+      email: 'homeroom@fpt.edu.vn',
+      fullName: 'Phạm Chủ Nhiệm 6A1',
+      role: UserRole.HOMEROOM_TEACHER,
+      homeroomClass: '6A1',
+    },
+    {
+      email: 'transport@fpt.edu.vn',
+      fullName: 'Hoàng Điều Phối Xe',
+      role: UserRole.TRANSPORT_STAFF,
+    },
+    {
+      email: 'media@fpt.edu.vn',
+      fullName: 'Võ Truyền Thông',
+      role: UserRole.MEDIA_STAFF,
+    },
+  ];
+
+  const seededUsers = new Map<string, string>();
+  for (const u of testUsers) {
+    const user = await prisma.user.upsert({
+      where: { email: u.email },
+      update: {
+        passwordHash: testPasswordHash,
+        fullName: u.fullName,
+        role: u.role,
+        homeroomClass: u.homeroomClass || null,
+        isActive: true,
+      },
+      create: {
+        email: u.email,
+        passwordHash: testPasswordHash,
+        fullName: u.fullName,
+        role: u.role,
+        homeroomClass: u.homeroomClass || null,
+        isActive: true,
+      },
+    });
+    seededUsers.set(u.email, user.id);
+  }
 
   const academicYear = await prisma.academicYear.upsert({
     where: { name: '2025-2026' },
@@ -17,25 +77,25 @@ async function main() {
   });
 
   const route1 = await prisma.transportRoute.upsert({
-    where: { code: 'BUS-01' },
+    where: { code: 'BUS-HUE-01' },
     update: {},
     create: {
-      code: 'BUS-01',
-      name: 'Tuyến Quận 1 - Bình Thạnh',
+      code: 'BUS-HUE-01',
+      name: 'Tuyến An Vân Dương - Trung tâm TP Huế',
       driverName: 'Nguyễn Văn Tài',
-      driverPhone: '0901234567',
+      driverPhone: '0905123456',
       monitorName: 'Trần Thị Mai',
     },
   });
 
   const route2 = await prisma.transportRoute.upsert({
-    where: { code: 'BUS-02' },
+    where: { code: 'BUS-HUE-02' },
     update: {},
     create: {
-      code: 'BUS-02',
-      name: 'Tuyến Thủ Đức - Quận 9',
+      code: 'BUS-HUE-02',
+      name: 'Tuyến Hương Thủy - Phú Vang',
       driverName: 'Lê Minh Hùng',
-      driverPhone: '0907654321',
+      driverPhone: '0905654321',
       monitorName: 'Phạm Thu Hà',
     },
   });

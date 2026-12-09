@@ -4,11 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000",
-    "build": "next build",
+    "build": "pnpm --filter @scms/shared build && next build",
     "start": "next start -p 3000",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@react-oauth/google": "^0.13.5",
     "@scms/shared": "workspace:*",
     "antd": "^6.7.3",
     "gsap": "^3.15.1",

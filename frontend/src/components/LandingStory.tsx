@@ -1,20 +1,29 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
+import { AuthUser, USER_ROLE_LABELS } from '@scms/shared';
+import { notification } from 'antd';
 import LoginModal from './LoginModal';
 import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  ChevronDown,
   Globe,
   Instagram,
   LogIn,
+  LogOut,
   Phone,
+  Settings,
   Youtube,
 } from 'lucide-react';
+
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
 const TIMELINE_STEPS = [
   {
@@ -92,8 +101,73 @@ export default function LandingStory() {
   const [hoveredService, setHoveredService] = useState<number | null>(null);
   const [cursorVisible, setCursorVisible] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+
+  const userMenuRef = useRef<HTMLDivElement>(null);
+  const [notifyApi, contextHolder] = notification.useNotification();
+
+  // Check current session via HttpOnly Cookie on mount
+  useEffect(() => {
+    let active = true;
+    const loadCurrentUser = async () => {
+      try {
+        let res = await fetch(`${API_BASE_URL}/auth/me`, { credentials: 'include' });
+        if (res.status === 401) {
+          const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
+            method: 'POST',
+            credentials: 'include',
+          });
+          if (refreshRes.ok) {
+            res = await fetch(`${API_BASE_URL}/auth/me`, { credentials: 'include' });
+          }
+        }
+        if (res.ok && active) {
+          const data = (await res.json()) as { user?: AuthUser };
+          if (data.user) setCurrentUser(data.user);
+        }
+      } catch {
+        // Backend offline or unauthenticated
+      }
+    };
+    loadCurrentUser();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Close user dropdown when clicking outside
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [userMenuOpen]);
+
+  const handleLogout = async () => {
+    try {
+      await fetch(`${API_BASE_URL}/auth/logout`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+    } catch {
+      // Ignore network error on logout
+    }
+    setCurrentUser(null);
+    setUserMenuOpen(false);
+    notifyApi.success({
+      title: 'Đã đăng xuất',
+      description: 'Phiên đăng nhập của bạn đã được thu hồi an toàn.',
+      placement: 'topRight',
+      duration: 3,
+    });
+  };
 
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
@@ -247,6 +321,41 @@ export default function LandingStory() {
           },
         );
       });
+
+      // Cursor-driven perspective tilt on Featured Work action buttons
+      rootRef.current?.querySelectorAll<HTMLElement>('[data-tilt-btn]').forEach((btn) => {
+        const parentCard = btn.closest<HTMLElement>('[data-zoom-card]') || btn;
+        const onMove = (e: MouseEvent) => {
+          const rect = parentCard.getBoundingClientRect();
+          const relX = (e.clientX - rect.left) / rect.width - 0.5;
+          const relY = (e.clientY - rect.top) / rect.height - 0.5;
+          gsap.to(btn, {
+            rotateX: -relY * 32,
+            rotateY: relX * 32,
+            x: relX * 16,
+            y: relY * 16,
+            scale: 1.12,
+            transformPerspective: 420,
+            duration: 0.2,
+            ease: 'power2.out',
+            overwrite: 'auto',
+          });
+        };
+        const onLeave = () => {
+          gsap.to(btn, {
+            rotateX: 0,
+            rotateY: 0,
+            x: 0,
+            y: 0,
+            scale: 1,
+            duration: 0.4,
+            ease: 'elastic.out(1, 0.5)',
+            overwrite: 'auto',
+          });
+        };
+        parentCard.addEventListener('mousemove', onMove);
+        parentCard.addEventListener('mouseleave', onLeave);
+      });
     }, rootRef);
 
     return () => {
@@ -365,6 +474,7 @@ export default function LandingStory() {
 
   return (
     <div ref={rootRef} className="min-h-screen bg-[#FAF9F7] text-[#0B0D12]">
+      {contextHolder}
       {/* 1. HERO SECTION NỀN ĐEN TUYỀN (#000000) — GỌN TRONG ĐÚNG 1 MÀN HÌNH (h-screen) */}
       <section
         id="top"
@@ -401,22 +511,84 @@ export default function LandingStory() {
               </a>
             </nav>
 
-            <button
-              type="button"
-              onClick={() => setLoginOpen(true)}
-              className="login-shake inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#0B0D12] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-black/85"
-            >
-              <span>Đăng nhập</span>
-              <LogIn className="h-4 w-4" />
-            </button>
+            {currentUser ? (
+              <div ref={userMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setUserMenuOpen((prev) => !prev)}
+                  className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-[#0B0D12]"
+                >
+                  {currentUser.avatarUrl ? (
+                    <img
+                      src={currentUser.avatarUrl}
+                      alt={currentUser.fullName}
+                      referrerPolicy="no-referrer"
+                      className="h-8 w-8 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F37021] text-xs font-bold text-white">
+                      {currentUser.fullName.charAt(0).toUpperCase()}
+                    </span>
+                  )}
+                  <span className="hidden max-w-[120px] truncate text-xs font-semibold sm:inline">
+                    {currentUser.fullName}
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 text-black/50 transition-transform ${
+                      userMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {userMenuOpen && (
+                  <div className="absolute right-0 mt-2.5 w-64 overflow-hidden rounded-2xl border border-black/10 bg-white p-2 text-[#0B0D12] shadow-xl">
+                    <div className="border-b border-black/10 px-3 py-2.5">
+                      <div className="truncate text-sm font-bold text-[#0B0D12]">
+                        {currentUser.fullName}
+                      </div>
+                      <div className="truncate text-xs text-black/55">{currentUser.email}</div>
+                      <span className="mt-1.5 inline-block rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-[#F37021]">
+                        {USER_ROLE_LABELS[currentUser.role] || currentUser.role}
+                      </span>
+                    </div>
+
+                    <div className="mt-1 space-y-1">
+                      <Link
+                        href="/setting"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-[#0B0D12] transition hover:bg-black/5"
+                      >
+                        <Settings className="h-4 w-4 text-black/60" />
+                        <span>Cài đặt</span>
+                      </Link>
+
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-red-600 transition hover:bg-red-50"
+                      >
+                        <LogOut className="h-4 w-4" />
+                        <span>Đăng xuất</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setLoginOpen(true)}
+                className="login-shake inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#0B0D12] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-black/85"
+              >
+                <span>Đăng nhập</span>
+                <LogIn className="h-4 w-4" />
+              </button>
+            )}
           </header>
         </div>
 
-        <div data-parallax-hero-text className="relative z-10 mx-auto mt-6 w-full max-w-[1440px] px-4 sm:px-8">
-          <p className="hero-fade text-xs font-semibold uppercase tracking-[0.22em] text-[#F37021]">
-            FPT SCHOOL HUẾ • HỆ THỐNG CÂU LẠC BỘ
-          </p>
-          <h1 className="mt-2 font-display text-5xl font-bold tracking-tight text-white sm:text-7xl lg:text-[96px] lg:leading-[1.02]">
+        <div data-parallax-hero-text className="relative z-10 mx-auto mt-10 w-full max-w-[1440px] px-4 sm:px-8">
+          <h1 className="font-display text-5xl font-bold tracking-tight text-white sm:text-7xl lg:text-[96px] lg:leading-[1.02]">
             <WordReveal text="EVENTMANAGER" immediate />
           </h1>
           <div className="hero-fade mt-3 flex justify-end">
@@ -479,7 +651,10 @@ export default function LandingStory() {
                   <span className="text-xs font-medium uppercase tracking-widest text-black/45">
                     Khung ảnh 01
                   </span>
-                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#0B0D12] shadow-sm transition group-hover:scale-110 sm:h-16 sm:w-16">
+                  <span
+                    data-tilt-btn
+                    className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-white text-[#0B0D12] shadow-sm will-change-transform sm:h-16 sm:w-16"
+                  >
                     <ArrowUpRight className="h-5 w-5" />
                   </span>
                 </div>
@@ -500,7 +675,10 @@ export default function LandingStory() {
                   <span className="text-xs font-medium uppercase tracking-widest text-black/45">
                     Khung ảnh 02
                   </span>
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0B0D12] shadow-sm transition group-hover:scale-110 sm:h-14 sm:w-14">
+                  <span
+                    data-tilt-btn
+                    className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-white text-[#0B0D12] shadow-sm will-change-transform sm:h-14 sm:w-14"
+                  >
                     <ArrowUpRight className="h-5 w-5" />
                   </span>
                 </div>
@@ -548,7 +726,10 @@ export default function LandingStory() {
                   <span className="text-xs font-medium uppercase tracking-widest text-black/45">
                     Khung ảnh 03
                   </span>
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0B0D12] shadow-sm transition group-hover:scale-110 sm:h-14 sm:w-14">
+                  <span
+                    data-tilt-btn
+                    className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-white text-[#0B0D12] shadow-sm will-change-transform sm:h-14 sm:w-14"
+                  >
                     <ArrowUpRight className="h-5 w-5" />
                   </span>
                 </div>
@@ -571,7 +752,10 @@ export default function LandingStory() {
                   <span className="text-xs font-medium uppercase tracking-widest text-black/45">
                     Khung ảnh 04
                   </span>
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0B0D12] shadow-sm transition group-hover:scale-110 sm:h-14 sm:w-14">
+                  <span
+                    data-tilt-btn
+                    className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-white text-[#0B0D12] shadow-sm will-change-transform sm:h-14 sm:w-14"
+                  >
                     <ArrowUpRight className="h-5 w-5" />
                   </span>
                 </div>
@@ -836,7 +1020,11 @@ export default function LandingStory() {
         </div>
       </footer>
 
-      <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
+      <LoginModal
+        open={loginOpen}
+        onClose={() => setLoginOpen(false)}
+        onAuthSuccess={(user) => setCurrentUser(user)}
+      />
     </div>
   );
 }
