@@ -9,6 +9,8 @@ import Lenis from 'lenis';
 import { AuthUser, USER_ROLE_LABELS } from '@scms/shared';
 import { notification } from 'antd';
 import LoginModal from './LoginModal';
+import NotificationBell from './NotificationBell';
+import { fetchWithAuth } from '@/lib/api';
 import {
   ArrowLeft,
   ArrowRight,
@@ -104,7 +106,7 @@ export default function LandingStory() {
   const router = useRouter();
   const [loginOpen, setLoginOpen] = useState(false);
   const [loginNotice, setLoginNotice] = useState<string | undefined>(undefined);
-  const [redirectToAttendance, setRedirectToAttendance] = useState(false);
+  const [redirectTarget, setRedirectTarget] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [newsletterEmail, setNewsletterEmail] = useState('');
@@ -122,7 +124,7 @@ export default function LandingStory() {
     ]);
     if (!currentUser) {
       setLoginNotice('Vui lòng đăng nhập để sử dụng chức năng Điểm danh.');
-      setRedirectToAttendance(true);
+      setRedirectTarget('/attendance');
       setLoginOpen(true);
       return;
     }
@@ -138,24 +140,29 @@ export default function LandingStory() {
     router.push('/attendance');
   };
 
-  // Check current session via HttpOnly Cookie on mount
+  const handleScheduleClick = () => {
+    if (!currentUser) {
+      setLoginNotice('Vui lòng đăng nhập để sử dụng chức năng Lịch.');
+      setRedirectTarget('/schedule');
+      setLoginOpen(true);
+      return;
+    }
+    router.push('/schedule');
+  };
+
+  // Keep landing page "/" in light mode only and silently check session
   useEffect(() => {
+    document.documentElement.classList.remove('dark');
     let active = true;
     const loadCurrentUser = async () => {
       try {
-        let res = await fetch(`${API_BASE_URL}/auth/me`, { credentials: 'include' });
-        if (res.status === 401) {
-          const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
-            method: 'POST',
-            credentials: 'include',
-          });
-          if (refreshRes.ok) {
-            res = await fetch(`${API_BASE_URL}/auth/me`, { credentials: 'include' });
-          }
-        }
+        const res = await fetchWithAuth('/auth/me');
         if (res.ok && active) {
           const data = (await res.json()) as { user?: AuthUser };
-          if (data.user) setCurrentUser(data.user);
+          if (data.user) {
+            setCurrentUser(data.user);
+            router.prefetch('/dashboard');
+          }
         }
       } catch {
         // Backend offline or unauthenticated
@@ -165,7 +172,35 @@ export default function LandingStory() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [router]);
+
+  const [checkingStart, setCheckingStart] = useState(false);
+
+  const handleStartNowClick = async () => {
+    if (currentUser && currentUser.role) {
+      router.push('/dashboard');
+      return;
+    }
+
+    setCheckingStart(true);
+    try {
+      const res = await fetchWithAuth('/auth/me');
+      if (res.ok) {
+        const data = (await res.json()) as { user?: AuthUser };
+        if (data.user && data.user.role) {
+          setCurrentUser(data.user);
+          router.push('/dashboard');
+          return;
+        }
+      }
+    } catch {
+      // Unauthenticated
+    } finally {
+      setCheckingStart(false);
+    }
+
+    setLoginOpen(true);
+  };
 
   // Prefetch /attendance route when authenticated so navigation feels instant
   useEffect(() => {
@@ -519,103 +554,7 @@ export default function LandingStory() {
           />
         </div>
 
-        <div className="relative z-50 px-4 sm:px-8">
-          <header className="relative z-50 mx-auto flex w-full max-w-3xl items-center justify-between rounded-b-2xl bg-white px-6 py-3 text-[#0B0D12] shadow-md">
-            <a
-              href="#top"
-              onClick={scrollToSection('#top')}
-              className="font-display text-base font-bold tracking-tight text-[#0B0D12]"
-            >
-              EventManager
-            </a>
-
-            <nav className="hidden items-center gap-7 text-sm font-medium text-black/75 md:flex">
-              <button
-                type="button"
-                onClick={handleAttendanceClick}
-                className="cursor-pointer transition hover:text-[#F37021]"
-              >
-                Điểm danh
-              </button>
-            </nav>
-
-            {currentUser ? (
-              <div ref={userMenuRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setUserMenuOpen((prev) => !prev)}
-                  className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-[#0B0D12]"
-                >
-                  {currentUser.avatarUrl ? (
-                    <img
-                      src={currentUser.avatarUrl}
-                      alt={currentUser.fullName}
-                      referrerPolicy="no-referrer"
-                      className="h-8 w-8 rounded-full object-cover"
-                    />
-                  ) : (
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F37021] text-xs font-bold text-white">
-                      {currentUser.fullName.charAt(0).toUpperCase()}
-                    </span>
-                  )}
-                  <span className="hidden max-w-[120px] truncate text-xs font-semibold sm:inline">
-                    {currentUser.fullName}
-                  </span>
-                  <ChevronDown
-                    className={`h-4 w-4 text-black/50 transition-transform ${
-                      userMenuOpen ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-
-                {userMenuOpen && (
-                  <div className="absolute right-0 z-50 mt-2.5 w-64 overflow-hidden rounded-2xl border border-black/10 bg-white p-2 text-[#0B0D12] shadow-xl">
-                    <div className="border-b border-black/10 px-3 py-2.5">
-                      <div className="truncate text-sm font-bold text-[#0B0D12]">
-                        {currentUser.fullName}
-                      </div>
-                      <div className="truncate text-xs text-black/55">{currentUser.email}</div>
-                      <span className="mt-1.5 inline-block rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-[#F37021]">
-                        {USER_ROLE_LABELS[currentUser.role] || currentUser.role}
-                      </span>
-                    </div>
-
-                    <div className="mt-1 space-y-1">
-                      <Link
-                        href="/setting"
-                        onClick={() => setUserMenuOpen(false)}
-                        className="group flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-[#0B0D12] transition-colors duration-150 hover:bg-[#F37021]/10 hover:text-[#F37021]"
-                      >
-                        <Settings className="h-4 w-4 text-black/60 transition-colors group-hover:text-[#F37021]" />
-                        <span>Cài đặt</span>
-                      </Link>
-
-                      <button
-                        type="button"
-                        onClick={handleLogout}
-                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-red-600 transition-colors duration-150 hover:bg-red-50 hover:text-red-700"
-                      >
-                        <LogOut className="h-4 w-4" />
-                        <span>Đăng xuất</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setLoginOpen(true)}
-                className="login-shake inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#0B0D12] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-black/85"
-              >
-                <span>Đăng nhập</span>
-                <LogIn className="h-4 w-4" />
-              </button>
-            )}
-          </header>
-        </div>
-
-        <div data-parallax-hero-text className="relative z-10 mx-auto mt-10 w-full max-w-[1440px] px-4 sm:px-8">
+        <div data-parallax-hero-text className="relative z-10 mx-auto mt-16 w-full max-w-[1440px] px-4 sm:px-8">
           <h1 className="font-display text-5xl font-bold tracking-tight text-white sm:text-7xl lg:text-[96px] lg:leading-[1.02]">
             <WordReveal text="EVENT MANAGEMENT" immediate />
           </h1>
@@ -956,6 +895,23 @@ export default function LandingStory() {
         </div>
       </section>
 
+      {/* CTA Bắt đầu ngay nổi bật giữa Quy trình vận hành và Footer */}
+      <section className="mx-auto max-w-[1440px] px-4 pb-24 pt-4 sm:px-8">
+        <button
+          type="button"
+          disabled={checkingStart}
+          onClick={handleStartNowClick}
+          className="group flex w-full cursor-pointer items-center justify-between gap-6 rounded-[32px] bg-[#0B0D12] px-8 py-8 text-left text-white transition duration-300 hover:bg-[#F37021] disabled:opacity-70 sm:px-14 sm:py-12"
+        >
+          <span className="font-display text-3xl font-extrabold uppercase tracking-tight sm:text-5xl lg:text-6xl">
+            {checkingStart ? 'Đang kiểm tra...' : 'Bắt đầu ngay'}
+          </span>
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#F37021] text-white transition duration-300 group-hover:scale-110 group-hover:bg-white group-hover:text-[#F37021] sm:h-20 sm:w-20">
+            <ArrowRight className="h-6 w-6 transition-transform duration-300 group-hover:translate-x-1 sm:h-8 sm:w-8" />
+          </span>
+        </button>
+      </section>
+
       {/* 6. FOOTER */}
       <footer id="contact" className="bg-[#000000] px-4 py-14 text-white sm:px-8 sm:py-16">
         <div className="mx-auto max-w-[1440px]">
@@ -1054,15 +1010,14 @@ export default function LandingStory() {
         onClose={() => {
           setLoginOpen(false);
           setLoginNotice(undefined);
-          setRedirectToAttendance(false);
+          setRedirectTarget(null);
         }}
         onAuthSuccess={(user) => {
           setCurrentUser(user);
-          if (redirectToAttendance) {
-            setRedirectToAttendance(false);
-            setLoginNotice(undefined);
-            router.push('/attendance');
-          }
+          const target = redirectTarget || '/dashboard';
+          setRedirectTarget(null);
+          setLoginNotice(undefined);
+          router.push(target);
         }}
       />
     </div>

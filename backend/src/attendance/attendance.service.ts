@@ -167,6 +167,7 @@ export class AttendanceService {
   async getOrCreateSessionByDate(
     dateInput?: string,
     clubIdInput?: string,
+    allowCreate = true,
   ): Promise<AttendanceSessionDetail> {
     const dateStr = dateInput || this.getVnDateString();
     const { startUtc, endUtc } = this.getVnDayBounds(dateStr);
@@ -181,6 +182,11 @@ export class AttendanceService {
     });
 
     if (!session) {
+      if (!allowCreate) {
+        throw new NotFoundException(
+          'Buổi học này chưa được Admin tạo trên lịch trình.',
+        );
+      }
       session = await this.prisma.session.create({
         data: {
           clubId,
@@ -197,7 +203,7 @@ export class AttendanceService {
   }
 
   async buildSessionDetail(sessionId: string): Promise<AttendanceSessionDetail> {
-    const session = await this.prisma.session.findUnique({
+    let session = await this.prisma.session.findUnique({
       where: { id: sessionId },
       include: {
         club: true,
@@ -213,6 +219,44 @@ export class AttendanceService {
 
     if (!session) {
       throw new NotFoundException('Không tìm thấy buổi điểm danh.');
+    }
+
+    // Sync active club enrollments into attendanceRecords so roster is always up to date
+    const activeEnrollments = await this.prisma.clubEnrollment.findMany({
+      where: { clubId: session.clubId, isActive: true },
+      select: { studentId: true },
+    });
+    const existingIds = new Set(session.attendanceRecords.map((r) => r.studentId));
+    const missingStudentIds = activeEnrollments
+      .map((e) => e.studentId)
+      .filter((id) => !existingIds.has(id));
+
+    if (missingStudentIds.length > 0) {
+      await this.prisma.attendanceRecord.createMany({
+        data: missingStudentIds.map((studentId) => ({
+          sessionId: session!.id,
+          studentId,
+          status: AttendanceStatus.PRESENT,
+        })),
+        skipDuplicates: true,
+      });
+
+      session = await this.prisma.session.findUnique({
+        where: { id: sessionId },
+        include: {
+          club: true,
+          attendanceRecords: {
+            include: {
+              student: true,
+              markedBy: { select: { fullName: true } },
+            },
+            orderBy: [{ student: { className: 'asc' } }, { student: { mshs: 'asc' } }],
+          },
+        },
+      });
+      if (!session) {
+        throw new NotFoundException('Không tìm thấy buổi điểm danh.');
+      }
     }
 
     const { isEditable, lockState, expiresAt } = this.computeLockState(session);
@@ -239,17 +283,23 @@ export class AttendanceService {
       };
     });
 
-    const records: AttendanceStudentRow[] = session.attendanceRecords.map((rec) => ({
-      studentId: rec.studentId,
-      mshs: rec.student.mshs,
-      fullName: rec.student.fullName,
-      className: rec.student.className,
-      status: rec.status as AttendanceStatusType,
-      teacherNote: rec.teacherNote,
-      markedAt: rec.markedAt.toISOString(),
-      updatedAt: rec.updatedAt.toISOString(),
-      markedByName: rec.markedBy?.fullName || null,
-    }));
+    const records: AttendanceStudentRow[] = session.attendanceRecords.map((rec) => {
+      const parsed = this.parseNoteFields(rec.teacherNote);
+      return {
+        studentId: rec.studentId,
+        mshs: rec.student.mshs,
+        fullName: rec.student.fullName,
+        className: rec.student.className,
+        status: rec.status as AttendanceStatusType,
+        teacherNote: parsed.teacherNote,
+        proctorComment: parsed.proctorComment,
+        parentRequestReason: parsed.parentRequestReason,
+        emergencyNotice: parsed.emergencyNotice,
+        markedAt: rec.markedAt.toISOString(),
+        updatedAt: rec.updatedAt.toISOString(),
+        markedByName: rec.markedBy?.fullName || null,
+      };
+    });
 
     return {
       id: session.id,
@@ -266,6 +316,76 @@ export class AttendanceService {
       records,
       unlockRequests,
     };
+  }
+
+  private parseNoteFields(raw: string | null | undefined): {
+    teacherNote: string | null;
+    proctorComment: string | null;
+    parentRequestReason: string | null;
+    emergencyNotice: string | null;
+  } {
+    if (!raw) {
+      return {
+        teacherNote: null,
+        proctorComment: null,
+        parentRequestReason: null,
+        emergencyNotice: null,
+      };
+    }
+    if (raw.startsWith('{"__scms":1')) {
+      try {
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        return {
+          teacherNote:
+            typeof parsed.teacherNote === 'string' && parsed.teacherNote
+              ? parsed.teacherNote
+              : null,
+          proctorComment:
+            typeof parsed.proctorComment === 'string' && parsed.proctorComment
+              ? parsed.proctorComment
+              : null,
+          parentRequestReason:
+            typeof parsed.parentRequestReason === 'string' &&
+            parsed.parentRequestReason
+              ? parsed.parentRequestReason
+              : null,
+          emergencyNotice:
+            typeof parsed.emergencyNotice === 'string' && parsed.emergencyNotice
+              ? parsed.emergencyNotice
+              : null,
+        };
+      } catch {
+        // Fallback to plain text
+      }
+    }
+    return {
+      teacherNote: raw,
+      proctorComment: null,
+      parentRequestReason: null,
+      emergencyNotice: null,
+    };
+  }
+
+  private serializeNoteFields(fields: {
+    teacherNote: string | null;
+    proctorComment: string | null;
+    parentRequestReason: string | null;
+    emergencyNotice: string | null;
+  }): string | null {
+    const hasExtra =
+      Boolean(fields.proctorComment) ||
+      Boolean(fields.parentRequestReason) ||
+      Boolean(fields.emergencyNotice);
+    if (!hasExtra) {
+      return fields.teacherNote || null;
+    }
+    return JSON.stringify({
+      __scms: 1,
+      teacherNote: fields.teacherNote || '',
+      proctorComment: fields.proctorComment || '',
+      parentRequestReason: fields.parentRequestReason || '',
+      emergencyNotice: fields.emergencyNotice || '',
+    });
   }
 
   private normalizeHeader(value: string): string {
@@ -490,7 +610,13 @@ export class AttendanceService {
   async markSingle(
     sessionId: string,
     studentId: string,
-    payload: { status?: AttendanceStatus; teacherNote?: string },
+    payload: {
+      status?: AttendanceStatus;
+      teacherNote?: string;
+      proctorComment?: string;
+      parentRequestReason?: string;
+      emergencyNotice?: string;
+    },
     user: RequestUser,
   ): Promise<AttendanceStudentRow> {
     const session = await this.prisma.session.findUnique({ where: { id: sessionId } });
@@ -505,20 +631,72 @@ export class AttendanceService {
       );
     }
 
+    const isAdminUser =
+      user.role === UserRole.SUPER_ADMIN || user.role === UserRole.CLUB_ADMIN;
+    const isTouchingAdminFields =
+      payload.proctorComment !== undefined ||
+      payload.parentRequestReason !== undefined ||
+      payload.emergencyNotice !== undefined;
+
+    if (!isAdminUser && isTouchingAdminFields) {
+      throw new ForbiddenException(
+        'Chỉ Chủ nhiệm CLB hoặc Admin mới có quyền cập nhật nhận xét giám thị, lý do phụ huynh và thông báo khẩn.',
+      );
+    }
+
+    const sessionDateStr = this.getVnDateString(session.sessionDate);
+    const todayVn = this.getVnDateString();
+    const isTouchingEvaluation =
+      payload.teacherNote !== undefined || isTouchingAdminFields;
+
+    if (
+      user.role === UserRole.CLUB_TEACHER &&
+      payload.teacherNote !== undefined &&
+      sessionDateStr !== todayVn
+    ) {
+      throw new ForbiddenException(
+        'Chỉ được đánh giá học sinh trong ngày hôm nay (không thể đánh giá ngày quá khứ hoặc tương lai).',
+      );
+    }
+
+    const existing = await this.prisma.attendanceRecord.findUnique({
+      where: { sessionId_studentId: { sessionId, studentId } },
+    });
+    const prevParsed = this.parseNoteFields(existing?.teacherNote);
+    const nextFields = {
+      teacherNote:
+        payload.teacherNote !== undefined
+          ? payload.teacherNote.trim() || null
+          : prevParsed.teacherNote,
+      proctorComment:
+        payload.proctorComment !== undefined
+          ? payload.proctorComment.trim() || null
+          : prevParsed.proctorComment,
+      parentRequestReason:
+        payload.parentRequestReason !== undefined
+          ? payload.parentRequestReason.trim() || null
+          : prevParsed.parentRequestReason,
+      emergencyNotice:
+        payload.emergencyNotice !== undefined
+          ? payload.emergencyNotice.trim() || null
+          : prevParsed.emergencyNotice,
+    };
+    const serializedNote = this.serializeNoteFields(nextFields);
+
     const record = await this.prisma.attendanceRecord.upsert({
       where: {
         sessionId_studentId: { sessionId, studentId },
       },
       update: {
         ...(payload.status ? { status: payload.status } : {}),
-        ...(payload.teacherNote !== undefined ? { teacherNote: payload.teacherNote } : {}),
+        ...(isTouchingEvaluation ? { teacherNote: serializedNote } : {}),
         markedById: user.id,
       },
       create: {
         sessionId,
         studentId,
         status: payload.status || AttendanceStatus.PRESENT,
-        teacherNote: payload.teacherNote || null,
+        teacherNote: serializedNote,
         markedById: user.id,
       },
       include: {
@@ -527,13 +705,17 @@ export class AttendanceService {
       },
     });
 
+    const savedParsed = this.parseNoteFields(record.teacherNote);
     return {
       studentId: record.studentId,
       mshs: record.student.mshs,
       fullName: record.student.fullName,
       className: record.student.className,
       status: record.status as AttendanceStatusType,
-      teacherNote: record.teacherNote,
+      teacherNote: savedParsed.teacherNote,
+      proctorComment: savedParsed.proctorComment,
+      parentRequestReason: savedParsed.parentRequestReason,
+      emergencyNotice: savedParsed.emergencyNotice,
       markedAt: record.markedAt.toISOString(),
       updatedAt: record.updatedAt.toISOString(),
       markedByName: record.markedBy?.fullName || null,
