@@ -453,7 +453,7 @@ export class NotificationsService {
 
       if (brevoApiKey) {
         try {
-          const brevoRes = await fetch('https://api.brevo.com/v3/smtp/email', {
+          const brevoRes = (await fetch('https://api.brevo.com/v3/smtp/email', {
             method: 'POST',
             headers: {
               accept: 'application/json',
@@ -467,7 +467,11 @@ export class NotificationsService {
               textContent: finalBody,
               htmlContent: `<div style="font-family:sans-serif;line-height:1.6;white-space:pre-line">${finalBody.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`,
             }),
-          });
+          })) as unknown as {
+            ok: boolean;
+            status: number;
+            json: () => Promise<unknown>;
+          };
 
           const brevoJson = (await brevoRes.json().catch(() => ({}))) as {
             messageId?: string;

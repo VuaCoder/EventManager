@@ -360,13 +360,16 @@ export class AuthService {
     formData.append('folder', folder);
     formData.append('signature', signature);
 
-    const uploadRes = await fetch(
+    const uploadRes = (await fetch(
       `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
       {
         method: 'POST',
         body: formData,
       },
-    );
+    )) as unknown as {
+      ok: boolean;
+      json: () => Promise<unknown>;
+    };
 
     const uploadPayload = (await uploadRes.json().catch(() => ({}))) as {
       secure_url?: string;
