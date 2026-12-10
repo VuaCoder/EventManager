@@ -1,9 +1,14 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import { AuthUser, UserRole } from '@scms/shared';
 import * as bcrypt from 'bcrypt';
-import { randomUUID } from 'crypto';
+import { randomUUID, createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { GoogleProfilePayload } from './strategies/google.strategy';
 
@@ -257,12 +262,35 @@ export class AuthService {
     };
   }
 
-  async logout(sessionId: string): Promise<void> {
+  async logout(sessionId?: string): Promise<void> {
     if (!sessionId) return;
     await this.prisma.userSession.updateMany({
       where: { id: sessionId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+  }
+
+  async logoutByTokens(accessToken?: string, refreshToken?: string): Promise<void> {
+    const tryDecodeSid = async (token: string | undefined, secretKey: string) => {
+      if (!token) return null;
+      try {
+        const payload = await this.jwtService.verifyAsync<{ sid?: string }>(token, {
+          secret: this.config.get<string>(secretKey),
+          ignoreExpiration: true,
+        });
+        return payload?.sid || null;
+      } catch {
+        return null;
+      }
+    };
+
+    const sid =
+      (await tryDecodeSid(accessToken, 'JWT_ACCESS_SECRET')) ||
+      (await tryDecodeSid(refreshToken, 'JWT_REFRESH_SECRET'));
+
+    if (sid) {
+      await this.logout(sid);
+    }
   }
 
   async getMe(userId: string): Promise<AuthUser> {
@@ -292,6 +320,106 @@ export class AuthService {
     });
 
     return this.toAuthUser(updated);
+  }
+
+  async uploadAvatar(
+    userId: string,
+    file: { buffer: Buffer; mimetype: string; originalname: string },
+  ): Promise<AuthUser> {
+    if (!file || !file.buffer || file.buffer.length === 0) {
+      throw new BadRequestException('Vui lòng chọn tệp ảnh hợp lệ.');
+    }
+    if (!/^image\/(jpeg|png|webp|gif)$/i.test(file.mimetype)) {
+      throw new BadRequestException(
+        'Chỉ hỗ trợ định dạng ảnh JPG, PNG, WEBP hoặc GIF.',
+      );
+    }
+
+    const cloudName = this.config.get<string>('CLOUDINARY_CLOUD_NAME');
+    const apiKey = this.config.get<string>('CLOUDINARY_API_KEY');
+    const apiSecret = this.config.get<string>('CLOUDINARY_API_SECRET');
+    const baseFolder =
+      this.config.get<string>('CLOUDINARY_UPLOAD_FOLDER') || 'scms';
+
+    if (!cloudName || !apiKey || !apiSecret) {
+      throw new ServiceUnavailableException(
+        'Cloudinary chưa được cấu hình trên máy chủ.',
+      );
+    }
+
+    const timestamp = Math.floor(Date.now() / 1000);
+    const folder = `${baseFolder}/avatars`;
+    const signatureRaw = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
+    const signature = createHash('sha1').update(signatureRaw).digest('hex');
+
+    const dataUri = `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
+    const formData = new FormData();
+    formData.append('file', dataUri);
+    formData.append('api_key', apiKey);
+    formData.append('timestamp', String(timestamp));
+    formData.append('folder', folder);
+    formData.append('signature', signature);
+
+    const uploadRes = (await fetch(
+      `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
+      {
+        method: 'POST',
+        body: formData,
+      },
+    )) as unknown as {
+      ok: boolean;
+      json: () => Promise<unknown>;
+    };
+
+    const uploadPayload = (await uploadRes.json().catch(() => ({}))) as {
+      secure_url?: string;
+      error?: { message?: string };
+    };
+
+    if (!uploadRes.ok || !uploadPayload.secure_url) {
+      throw new BadRequestException(
+        uploadPayload.error?.message || 'Tải ảnh lên Cloudinary thất bại.',
+      );
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { avatarUrl: uploadPayload.secure_url },
+    });
+
+    return this.toAuthUser(updated);
+  }
+
+  async changePassword(
+    userId: string,
+    currentPassword: string | undefined,
+    newPassword: string,
+  ): Promise<{ message: string }> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException('Tài khoản không tồn tại.');
+    }
+
+    if (user.passwordHash) {
+      if (!currentPassword) {
+        throw new BadRequestException('Vui lòng nhập mật khẩu hiện tại.');
+      }
+      const matched = await bcrypt.compare(currentPassword, user.passwordHash);
+      if (!matched) {
+        throw new BadRequestException('Mật khẩu hiện tại không chính xác.');
+      }
+    }
+
+    const nextHash = await bcrypt.hash(newPassword, 10);
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        passwordHash: nextHash,
+        mustChangePassword: false,
+      },
+    });
+
+    return { message: 'Đổi mật khẩu thành công.' };
   }
 
   private async createSessionAndTokens(

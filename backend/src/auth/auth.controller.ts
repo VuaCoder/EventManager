@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -9,8 +10,11 @@ import {
   Req,
   Res,
   ServiceUnavailableException,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ConfigService } from '@nestjs/config';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -18,6 +22,7 @@ import { Request, Response } from 'express';
 import { CurrentUser, RequestUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { AuthService, AuthTokensResult } from './auth.service';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { GoogleTokenDto } from './dto/google-token.dto';
 import { LoginDto } from './dto/login.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
@@ -89,15 +94,12 @@ export class AuthController {
   }
 
   @Post('logout')
-  @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
-  @ApiCookieAuth('access_token')
-  @ApiOperation({ summary: 'Đăng xuất và thu hồi phiên hiện tại theo jti' })
-  async logout(
-    @CurrentUser() user: RequestUser,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    await this.authService.logout(user.sessionId);
+  @ApiOperation({ summary: 'Đăng xuất và thu hồi phiên hiện tại' })
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const accessToken = req.cookies?.access_token as string | undefined;
+    const refreshToken = req.cookies?.refresh_token as string | undefined;
+    await this.authService.logoutByTokens(accessToken, refreshToken);
     this.clearAuthCookies(res);
     return { message: 'Đăng xuất thành công.' };
   }
@@ -121,6 +123,44 @@ export class AuthController {
       user: profile,
       message: 'Cập nhật thông tin thành công.',
     };
+  }
+
+  @Post('me/avatar')
+  @UseGuards(JwtAuthGuard)
+  @ApiCookieAuth('access_token')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 5 * 1024 * 1024 },
+    }),
+  )
+  @ApiOperation({ summary: 'Tải ảnh đại diện lên Cloudinary' })
+  async uploadAvatar(
+    @CurrentUser() user: RequestUser,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    if (!file) {
+      throw new BadRequestException('Vui lòng chọn tệp ảnh.');
+    }
+    const profile = await this.authService.uploadAvatar(user.id, file);
+    return {
+      user: profile,
+      message: 'Cập nhật ảnh đại diện thành công.',
+    };
+  }
+
+  @Patch('me/password')
+  @UseGuards(JwtAuthGuard)
+  @ApiCookieAuth('access_token')
+  @ApiOperation({ summary: 'Đổi mật khẩu tài khoản hiện tại' })
+  async changePassword(
+    @CurrentUser() user: RequestUser,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(
+      user.id,
+      dto.currentPassword,
+      dto.newPassword,
+    );
   }
 
   @Get('google/config')
@@ -184,8 +224,19 @@ export class AuthController {
   }
 
   private clearAuthCookies(res: Response) {
-    res.clearCookie('access_token', { path: '/' });
-    res.clearCookie('refresh_token', { path: '/api/auth' });
+    const isProd = this.config.get<string>('NODE_ENV') === 'production';
+    res.clearCookie('access_token', {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: isProd,
+      path: '/',
+    });
+    res.clearCookie('refresh_token', {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: isProd,
+      path: '/api/auth',
+    });
   }
 }
 

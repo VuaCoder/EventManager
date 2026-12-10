@@ -10,5 +10,20 @@ export class MarkAttendanceDto {
   @IsString()
   @MaxLength(500)
   teacherNote?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  proctorComment?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  parentRequestReason?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  emergencyNotice?: string;
 }
 

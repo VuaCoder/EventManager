@@ -47,9 +47,27 @@ export class AttendanceController {
 
   @Get('session')
   @Roles(...ATTENDANCE_ROLES)
-  @ApiOperation({ summary: 'Lấy hoặc khởi tạo buổi điểm danh theo ngày và CLB' })
-  async getSession(@Query('date') date?: string, @Query('clubId') clubId?: string) {
-    const session = await this.attendanceService.getOrCreateSessionByDate(date, clubId);
+  @ApiOperation({ summary: 'Lấy hoặc khởi tạo buổi điểm danh theo ngày và CLB (chỉ Admin được tạo mới)' })
+  async getSession(
+    @CurrentUser() user: RequestUser,
+    @Query('date') date?: string,
+    @Query('clubId') clubId?: string,
+  ) {
+    const isAdmin =
+      user.role === UserRole.SUPER_ADMIN || user.role === UserRole.CLUB_ADMIN;
+    const session = await this.attendanceService.getOrCreateSessionByDate(
+      date,
+      clubId,
+      isAdmin,
+    );
+    return { session };
+  }
+
+  @Get('sessions/:sessionId')
+  @Roles(...ATTENDANCE_ROLES)
+  @ApiOperation({ summary: 'Lấy chi tiết buổi điểm danh theo ID buổi học' })
+  async getSessionById(@Param('sessionId') sessionId: string) {
+    const session = await this.attendanceService.buildSessionDetail(sessionId);
     return { session };
   }
 

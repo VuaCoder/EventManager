@@ -8,12 +8,12 @@ export enum UserRole {
 }
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
-  [UserRole.SUPER_ADMIN]: 'Quản trị hệ thống',
-  [UserRole.CLUB_ADMIN]: 'Quản trị CLB',
-  [UserRole.CLUB_TEACHER]: 'Giáo viên CLB',
+  [UserRole.SUPER_ADMIN]: 'Admin sản phẩm',
+  [UserRole.CLUB_ADMIN]: 'Chủ nhiệm câu lạc bộ',
+  [UserRole.CLUB_TEACHER]: 'Giáo viên câu lạc bộ',
   [UserRole.HOMEROOM_TEACHER]: 'Giáo viên chủ nhiệm',
-  [UserRole.TRANSPORT_STAFF]: 'Điều phối xe tuyến',
-  [UserRole.MEDIA_STAFF]: 'Truyền thông & Duyệt bài',
+  [UserRole.TRANSPORT_STAFF]: 'Phó chủ nhiệm',
+  [UserRole.MEDIA_STAFF]: 'Giáo viên bán trú',
 };
 
 export enum SessionType {

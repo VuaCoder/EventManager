@@ -1,63 +1,76 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 import { AuthUser, USER_ROLE_LABELS } from '@scms/shared';
 import { notification } from 'antd';
-import { ArrowLeft, LogOut, Save, ShieldCheck, User as UserIcon } from 'lucide-react';
+import { Camera, KeyRound, Loader2, Save } from 'lucide-react';
+import DashboardShell from '@/components/DashboardShell';
+import { fetchWithAuth } from '@/lib/api';
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
-
-export default function SettingPage() {
-  const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
+function SettingContent({ initialUser }: { initialUser: AuthUser }) {
+  const [user, setUser] = useState<AuthUser>(initialUser);
   const [saving, setSaving] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
-  const [fullName, setFullName] = useState('');
+  const [fullName, setFullName] = useState(initialUser.fullName);
   const [homeroomClass, setHomeroomClass] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [notifyApi, contextHolder] = notification.useNotification();
 
   useEffect(() => {
-    let active = true;
-    const fetchProfile = async () => {
-      try {
-        let res = await fetch(`${API_BASE_URL}/auth/me`, { credentials: 'include' });
-        if (res.status === 401) {
-          const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
-            method: 'POST',
-            credentials: 'include',
-          });
-          if (refreshRes.ok) {
-            res = await fetch(`${API_BASE_URL}/auth/me`, { credentials: 'include' });
-          }
-        }
+    setUser(initialUser);
+    setFullName(initialUser.fullName);
+  }, [initialUser]);
 
-        if (!res.ok) {
-          router.replace('/');
-          return;
-        }
+  const handleAvatarChange = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      notifyApi.warning({
+        title: 'Tệp không hợp lệ',
+        description: 'Vui lòng chọn tệp hình ảnh (JPG, PNG, WEBP).',
+        placement: 'topRight',
+      });
+      return;
+    }
 
-        const data = (await res.json()) as { user?: AuthUser };
-        if (active && data.user) {
-          setUser(data.user);
-          setFullName(data.user.fullName);
-        }
-      } catch {
-        router.replace('/');
-      } finally {
-        if (active) setLoading(false);
+    setUploadingAvatar(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const res = await fetchWithAuth('/auth/me/avatar', {
+        method: 'POST',
+        body: formData,
+      });
+      const payload = (await res.json().catch(() => ({}))) as {
+        user?: AuthUser;
+        message?: string;
+      };
+
+      if (!res.ok || !payload.user) {
+        throw new Error(payload.message || 'Không thể tải ảnh lên.');
       }
-    };
 
-    fetchProfile();
-    return () => {
-      active = false;
-    };
-  }, [router]);
+      setUser(payload.user);
+      notifyApi.success({
+        title: 'Đã cập nhật ảnh đại diện',
+        placement: 'topRight',
+      });
+    } catch (err) {
+      notifyApi.error({
+        title: 'Tải ảnh thất bại',
+        description: err instanceof Error ? err.message : 'Vui lòng thử lại.',
+        placement: 'topRight',
+      });
+    } finally {
+      setUploadingAvatar(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,13 +85,14 @@ export default function SettingPage() {
 
     setSaving(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/auth/me`, {
+      const res = await fetchWithAuth('/auth/me', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify({
           fullName: fullName.trim(),
-          ...(homeroomClass.trim() ? { homeroomClass: homeroomClass.trim() } : {}),
+          ...(homeroomClass.trim()
+            ? { homeroomClass: homeroomClass.trim() }
+            : {}),
         }),
       });
 
@@ -103,13 +117,12 @@ export default function SettingPage() {
       setFullName(payload.user.fullName);
       notifyApi.success({
         title: 'Đã lưu thay đổi',
-        description: 'Thông tin cá nhân của bạn đã được cập nhật.',
         placement: 'topRight',
       });
     } catch {
       notifyApi.error({
         title: 'Lỗi kết nối',
-        description: 'Không thể kết nối máy chủ backend.',
+        description: 'Không thể kết nối máy chủ.',
         placement: 'topRight',
       });
     } finally {
@@ -117,160 +130,307 @@ export default function SettingPage() {
     }
   };
 
-  const handleLogout = async () => {
-    try {
-      await fetch(`${API_BASE_URL}/auth/logout`, {
-        method: 'POST',
-        credentials: 'include',
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      notifyApi.warning({
+        title: 'Mật khẩu quá ngắn',
+        description: 'Mật khẩu mới phải có ít nhất 6 ký tự.',
+        placement: 'topRight',
       });
-    } catch {
-      // Ignore network error on logout
+      return;
     }
-    setUser(null);
-    router.replace('/');
+    if (newPassword !== confirmPassword) {
+      notifyApi.warning({
+        title: 'Mật khẩu không khớp',
+        description: 'Xác nhận mật khẩu mới không trùng khớp.',
+        placement: 'topRight',
+      });
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      const res = await fetchWithAuth('/auth/me/password', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...(currentPassword ? { currentPassword } : {}),
+          newPassword,
+        }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as {
+        message?: string | string[];
+      };
+      if (!res.ok) {
+        const msg = Array.isArray(payload.message)
+          ? payload.message[0]
+          : payload.message || 'Không thể đổi mật khẩu.';
+        throw new Error(msg);
+      }
+
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      notifyApi.success({
+        title: 'Đã đổi mật khẩu thành công',
+        placement: 'topRight',
+      });
+    } catch (err) {
+      notifyApi.error({
+        title: 'Đổi mật khẩu thất bại',
+        description: err instanceof Error ? err.message : 'Vui lòng thử lại.',
+        placement: 'topRight',
+      });
+    } finally {
+      setSavingPassword(false);
+    }
   };
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAF9F7] text-sm font-medium text-black/60">
-        Đang tải thông tin tài khoản...
-      </div>
-    );
-  }
-
-  if (!user) {
-    return null;
-  }
-
   return (
-    <main className="min-h-screen bg-[#FAF9F7] px-4 py-10 text-[#0B0D12] sm:px-8">
+    <div className="mx-auto max-w-3xl space-y-5">
       {contextHolder}
-      <div className="mx-auto max-w-3xl">
-        <div className="mb-8 flex items-center justify-between">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 rounded-xl border border-black/10 bg-white px-4 py-2 text-sm font-semibold text-[#0B0D12] transition hover:bg-black/5"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Quay lại trang chủ</span>
-          </Link>
 
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-100"
-          >
-            <LogOut className="h-4 w-4" />
-            <span>Đăng xuất</span>
-          </button>
+      <h1 className="font-display text-2xl font-extrabold tracking-tight">
+        Thông Tin Cá Nhân
+      </h1>
+
+      <section className="rounded-2xl border border-black/10 bg-white dark:border-white/10 dark:bg-[#161B22]">
+        <div className="flex flex-wrap items-center gap-5 border-b border-black/8 px-6 py-6 dark:border-white/10 sm:px-8">
+          <div className="relative">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleAvatarChange(file);
+              }}
+            />
+            <button
+              type="button"
+              disabled={uploadingAvatar}
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Đổi ảnh đại diện"
+              title="Đổi ảnh đại diện"
+              className="group relative block h-20 w-20 cursor-pointer overflow-hidden rounded-2xl border border-black/10 bg-[#FAF9F7] transition hover:border-[#F37021] disabled:cursor-wait dark:border-white/10 dark:bg-[#0E1117]"
+            >
+              {user.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.fullName}
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span className="flex h-full w-full items-center justify-center text-2xl font-bold text-[#F37021]">
+                  {user.fullName.charAt(0).toUpperCase()}
+                </span>
+              )}
+
+              <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100">
+                {uploadingAvatar ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <Camera className="h-5 w-5" />
+                )}
+              </span>
+            </button>
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate font-display text-xl font-bold tracking-tight">
+              {user.fullName}
+            </h2>
+            <p className="mt-0.5 truncate text-sm text-black/55 dark:text-white/55">
+              {user.email}
+            </p>
+            <span className="mt-2 inline-block rounded-full bg-orange-50 px-2.5 py-0.5 text-xs font-semibold text-[#F37021] dark:bg-[#F37021]/15">
+              {USER_ROLE_LABELS[user.role] || user.role}
+            </span>
+          </div>
         </div>
 
-        <div className="overflow-hidden rounded-3xl border border-black/10 bg-white shadow-sm">
-          <div className="flex flex-col items-start gap-5 border-b border-black/10 bg-[#0B0D12] px-6 py-8 text-white sm:flex-row sm:items-center sm:px-8">
-            {user.avatarUrl ? (
-              <img
-                src={user.avatarUrl}
-                alt={user.fullName}
-                referrerPolicy="no-referrer"
-                className="h-16 w-16 rounded-full object-cover"
+        <form onSubmit={handleSave} className="space-y-6 px-6 py-6 sm:px-8">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="setting-email"
+                className="mb-1.5 block text-xs font-semibold text-black/65 dark:text-white/65"
+              >
+                Email tài khoản
+              </label>
+              <input
+                id="setting-email"
+                type="text"
+                value={user.email}
+                disabled
+                className="w-full rounded-xl border border-black/10 bg-[#FAF9F7] px-3.5 py-2.5 text-sm text-black/55 outline-none dark:border-white/10 dark:bg-[#0E1117] dark:text-white/50"
               />
-            ) : (
-              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#F37021] text-2xl font-bold text-white">
-                {user.fullName.charAt(0).toUpperCase()}
-              </span>
-            )}
+            </div>
 
             <div>
-              <h1 className="font-display text-2xl font-bold">{user.fullName}</h1>
-              <p className="mt-0.5 text-sm text-white/70">{user.email}</p>
-              <span className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-semibold text-[#FDE047]">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                {USER_ROLE_LABELS[user.role] || user.role}
-              </span>
+              <label
+                htmlFor="setting-role"
+                className="mb-1.5 block text-xs font-semibold text-black/65 dark:text-white/65"
+              >
+                Vai trò
+              </label>
+              <input
+                id="setting-role"
+                type="text"
+                value={USER_ROLE_LABELS[user.role] || user.role}
+                disabled
+                className="w-full rounded-xl border border-black/10 bg-[#FAF9F7] px-3.5 py-2.5 text-sm text-black/55 outline-none dark:border-white/10 dark:bg-[#0E1117] dark:text-white/50"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="setting-fullname"
+                className="mb-1.5 block text-xs font-semibold text-black/75 dark:text-white/80"
+              >
+                Họ và tên
+              </label>
+              <input
+                id="setting-fullname"
+                type="text"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Nhập họ và tên"
+                className="w-full rounded-xl border border-black/15 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-[#F37021] dark:border-white/15 dark:bg-[#0E1117]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="setting-class"
+                className="mb-1.5 block text-xs font-semibold text-black/75 dark:text-white/80"
+              >
+                Lớp phụ trách
+              </label>
+              <input
+                id="setting-class"
+                type="text"
+                value={homeroomClass}
+                onChange={(e) => setHomeroomClass(e.target.value)}
+                placeholder="Ví dụ: 6A1"
+                className="w-full rounded-xl border border-black/15 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-[#F37021] dark:border-white/15 dark:bg-[#0E1117]"
+              />
             </div>
           </div>
 
-          <form onSubmit={handleSave} className="space-y-6 p-6 sm:p-8">
-            <div>
-              <h2 className="flex items-center gap-2 font-display text-lg font-bold text-[#0B0D12]">
-                <UserIcon className="h-5 w-5 text-[#F37021]" />
-                <span>Thông tin cá nhân</span>
-              </h2>
-              <p className="mt-1 text-xs text-black/55">
-                Xem và cập nhật thông tin hiển thị của bạn trên hệ thống EventManager.
-              </p>
-            </div>
-
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div>
-                <label htmlFor="setting-email" className="mb-1.5 block text-xs font-semibold text-black/70">
-                  Email tài khoản
-                </label>
-                <input
-                  id="setting-email"
-                  type="text"
-                  value={user.email}
-                  disabled
-                  className="w-full rounded-xl border border-black/10 bg-black/[0.03] px-4 py-2.5 text-sm text-black/60 outline-none"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="setting-role" className="mb-1.5 block text-xs font-semibold text-black/70">
-                  Vai trò hệ thống
-                </label>
-                <input
-                  id="setting-role"
-                  type="text"
-                  value={USER_ROLE_LABELS[user.role] || user.role}
-                  disabled
-                  className="w-full rounded-xl border border-black/10 bg-black/[0.03] px-4 py-2.5 text-sm text-black/60 outline-none"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="setting-fullname" className="mb-1.5 block text-xs font-semibold text-black/75">
-                  Họ và tên
-                </label>
-                <input
-                  id="setting-fullname"
-                  type="text"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Nhập họ và tên"
-                  className="w-full rounded-xl border border-black/15 bg-white px-4 py-2.5 text-sm text-[#0B0D12] outline-none focus:border-[#F37021]"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="setting-class" className="mb-1.5 block text-xs font-semibold text-black/75">
-                  Lớp phụ trách (nếu là giáo viên chủ nhiệm)
-                </label>
-                <input
-                  id="setting-class"
-                  type="text"
-                  value={homeroomClass}
-                  onChange={(e) => setHomeroomClass(e.target.value)}
-                  placeholder="Ví dụ: 6A1"
-                  className="w-full rounded-xl border border-black/15 bg-white px-4 py-2.5 text-sm text-[#0B0D12] outline-none focus:border-[#F37021]"
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end border-t border-black/10 pt-5">
-              <button
-                type="submit"
-                disabled={saving}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#0B0D12] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#F37021] disabled:opacity-60"
-              >
+          <div className="flex justify-end border-t border-black/8 pt-5 dark:border-white/10">
+            <button
+              type="submit"
+              disabled={saving}
+              aria-label="Lưu thay đổi"
+              title="Lưu thay đổi"
+              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#0B0D12] text-white transition hover:bg-[#F37021] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#F37021] dark:hover:bg-[#d95f18]"
+            >
+              {saving ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
                 <Save className="h-4 w-4" />
-                <span>{saving ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
-              </button>
+              )}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="rounded-2xl border border-black/10 bg-white dark:border-white/10 dark:bg-[#161B22]">
+        <form
+          onSubmit={handleChangePassword}
+          className="space-y-5 px-6 py-6 sm:px-8"
+        >
+          <div className="flex items-center gap-2 text-sm font-bold">
+            <KeyRound className="h-4 w-4 text-[#F37021]" />
+            <span>Đổi mật khẩu</span>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label
+                htmlFor="setting-curr-pw"
+                className="mb-1.5 block text-xs font-semibold text-black/75 dark:text-white/80"
+              >
+                Mật khẩu hiện tại
+              </label>
+              <input
+                id="setting-curr-pw"
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full rounded-xl border border-black/15 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-[#F37021] dark:border-white/15 dark:bg-[#0E1117]"
+              />
             </div>
-          </form>
-        </div>
-      </div>
-    </main>
+
+            <div>
+              <label
+                htmlFor="setting-new-pw"
+                className="mb-1.5 block text-xs font-semibold text-black/75 dark:text-white/80"
+              >
+                Mật khẩu mới
+              </label>
+              <input
+                id="setting-new-pw"
+                type="password"
+                required
+                minLength={6}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Tối thiểu 6 ký tự"
+                className="w-full rounded-xl border border-black/15 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-[#F37021] dark:border-white/15 dark:bg-[#0E1117]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="setting-confirm-pw"
+                className="mb-1.5 block text-xs font-semibold text-black/75 dark:text-white/80"
+              >
+                Xác nhận mật khẩu
+              </label>
+              <input
+                id="setting-confirm-pw"
+                type="password"
+                required
+                minLength={6}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Nhập lại mật khẩu mới"
+                className="w-full rounded-xl border border-black/15 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-[#F37021] dark:border-white/15 dark:bg-[#0E1117]"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end border-t border-black/8 pt-5 dark:border-white/10">
+            <button
+              type="submit"
+              disabled={savingPassword}
+              aria-label="Lưu mật khẩu"
+              title="Lưu mật khẩu"
+              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#0B0D12] text-white transition hover:bg-[#F37021] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#F37021] dark:hover:bg-[#d95f18]"
+            >
+              {savingPassword ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Save className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
   );
 }
 
+export default function SettingPage() {
+  return (
+    <DashboardShell hideHeader>
+      {(user) => <SettingContent initialUser={user} />}
+    </DashboardShell>
+  );
+}
