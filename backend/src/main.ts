@@ -22,11 +22,21 @@ async function bootstrap() {
     ) => {
       if (!origin) return callback(null, true);
       const normalized = origin.replace(/\/+$/, '');
-      if (allowedOrigins.includes(normalized)) {
+      if (
+        allowedOrigins.includes(normalized) ||
+        /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(normalized)
+      ) {
         return callback(null, true);
       }
       return callback(null, false);
     },
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'Accept',
+      'X-Requested-With',
+    ],
     credentials: true,
   });
 
