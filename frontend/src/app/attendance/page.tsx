@@ -32,10 +32,7 @@ import {
   X,
 } from 'lucide-react';
 import DashboardShell from '@/components/DashboardShell';
-import { fetchWithAuth } from '@/lib/api';
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+import { API_BASE_URL, fetchWithAuth } from '@/lib/api';
 
 const ALLOWED_ROLES = new Set([
   'SUPER_ADMIN',
