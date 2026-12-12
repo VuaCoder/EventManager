@@ -16,7 +16,7 @@ const beVietnamPro = Be_Vietnam_Pro({
 });
 
 export const metadata: Metadata = {
-  title: 'EventManager | Hệ Thống Quản Lý Câu Lạc Bộ — FPT School Huế',
+  title: 'FClub SmartOps | Hệ Thống Quản Lý Câu Lạc Bộ — FPT School Huế',
   description:
     'Nền tảng quản lý và điều hành toàn diện hoạt động câu lạc bộ ngoại khóa tại FPT School Huế: hồ sơ MSHS, điểm danh di động, xe tuyến và truyền thông.',
   icons: {

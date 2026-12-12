@@ -554,7 +554,7 @@ export default function LandingStory() {
 
         <div data-parallax-hero-text className="relative z-10 mx-auto mt-16 w-full max-w-[1440px] px-4 sm:px-8">
           <h1 className="font-display text-5xl font-bold tracking-tight text-white sm:text-7xl lg:text-[96px] lg:leading-[1.02]">
-            <WordReveal text="EVENT MANAGEMENT" immediate />
+            <WordReveal text="FClub SmartOps" immediate />
           </h1>
           <div className="hero-fade mt-3 flex justify-end">
             <p className="max-w-[260px] text-right text-xs font-medium uppercase leading-relaxed tracking-wider text-white/75">
@@ -915,7 +915,7 @@ export default function LandingStory() {
         <div className="mx-auto max-w-[1440px]">
           <div className="text-center">
             <div className="font-display text-5xl font-bold tracking-tight text-white sm:text-7xl md:text-9xl">
-              <WordReveal text="EVENT MANAGEMENT" />
+              <WordReveal text="FClub SmartOps" />
             </div>
           </div>
 
@@ -996,7 +996,7 @@ export default function LandingStory() {
             <div className="text-sm leading-relaxed text-white/60 md:text-right">
               <div>Khu Đô thị Mới An Vân Dương, Phường Thủy Thanh</div>
               <div>Thị xã Hương Thủy, Thành phố Huế</div>
-              <div>FPT School Huế • EventManager</div>
+              <div>FPT School Huế • FClub SmartOps</div>
             </div>
           </div>
         </div>
