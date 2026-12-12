@@ -7,11 +7,10 @@ import { GoogleOAuthProvider, useGoogleLogin } from '@react-oauth/google';
 import { AuthUser } from '@scms/shared';
 import { notification } from 'antd';
 import { Eye, EyeOff, Lock, Mail, X } from 'lucide-react';
+import { API_BASE_URL } from '@/lib/api';
 
 const LOTTIE_URL =
   'https://lottie.host/74497018-1cad-49c3-8a97-ebbed34d5d9a/WlgEjA36BK.json';
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
 
 interface LoginModalProps {

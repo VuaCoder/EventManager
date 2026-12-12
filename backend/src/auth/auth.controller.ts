@@ -205,10 +205,11 @@ export class AuthController {
 
   private setAuthCookies(res: Response, result: AuthTokensResult) {
     const isProd = this.config.get<string>('NODE_ENV') === 'production';
+    const sameSite: 'none' | 'lax' = isProd ? 'none' : 'lax';
 
     res.cookie('access_token', result.accessToken, {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite,
       secure: isProd,
       maxAge: 15 * 60 * 1000,
       path: '/',
@@ -216,7 +217,7 @@ export class AuthController {
 
     res.cookie('refresh_token', result.refreshToken, {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite,
       secure: isProd,
       maxAge: 7 * 24 * 60 * 60 * 1000,
       path: '/api/auth',
@@ -225,15 +226,17 @@ export class AuthController {
 
   private clearAuthCookies(res: Response) {
     const isProd = this.config.get<string>('NODE_ENV') === 'production';
+    const sameSite: 'none' | 'lax' = isProd ? 'none' : 'lax';
+
     res.clearCookie('access_token', {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite,
       secure: isProd,
       path: '/',
     });
     res.clearCookie('refresh_token', {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite,
       secure: isProd,
       path: '/api/auth',
     });
