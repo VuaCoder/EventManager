@@ -16,7 +16,7 @@ async function main() {
     },
     {
       email: 'clubadmin@fpt.edu.vn',
-      fullName: 'Trần Điều Hành CLB',
+      fullName: 'Nghiêm Tú Minh Hoà',
       role: UserRole.CLUB_ADMIN,
     },
     {

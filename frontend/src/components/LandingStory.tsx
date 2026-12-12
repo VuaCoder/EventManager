@@ -557,8 +557,8 @@ export default function LandingStory() {
             <WordReveal text="FClub SmartOps" immediate />
           </h1>
           <div className="hero-fade mt-3 flex justify-end">
-            <p className="max-w-[260px] text-right text-xs font-medium uppercase leading-relaxed tracking-wider text-white/75">
-              QUẢN LÝ CÂU LẠC BỘ &amp; SỰ KIỆN TRƯỜNG HỌC TOÀN DIỆN
+            <p className="max-w-[300px] text-right text-xs font-medium uppercase leading-relaxed tracking-wider text-white/80">
+              Nền tảng quản lý CLB giáo dục tích hợp AI tại FPT School Huế
             </p>
           </div>
         </div>
@@ -603,7 +603,13 @@ export default function LandingStory() {
             </h2>
 
             <div data-zoom-card className="group relative overflow-hidden rounded-[28px] bg-[#E5E2DC]">
-              <div className="flex h-[360px] flex-col justify-between p-6 sm:h-[440px]">
+              <img
+                src="https://res.cloudinary.com/datmsosje/image/upload/v1797059819/FHU_steam_avt_btgfvh.webp"
+                alt="Điểm danh di động & lịch học bù"
+                className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10" />
+              <div className="relative z-10 flex h-[360px] flex-col justify-between p-6 sm:h-[440px]">
                 <div
                   data-card-badge
                   className="inline-block w-[260px] max-w-[85%] rounded-2xl bg-white px-5 py-4 text-sm font-bold uppercase leading-snug text-[#0B0D12] shadow-xs sm:text-base"
@@ -612,10 +618,7 @@ export default function LandingStory() {
                   <br />
                   &amp; LỊCH HỌC BÙ
                 </div>
-                <div className="flex items-end justify-between">
-                  <span className="text-xs font-medium uppercase tracking-widest text-black/45">
-                    Khung ảnh 01
-                  </span>
+                <div className="flex items-end justify-end">
                   <span
                     data-tilt-btn
                     className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-white text-[#0B0D12] shadow-sm will-change-transform sm:h-16 sm:w-16"
@@ -629,17 +632,20 @@ export default function LandingStory() {
 
           <div data-parallax="24" className="flex flex-col gap-10 md:col-span-5">
             <div data-zoom-card className="group relative overflow-hidden rounded-[28px] bg-[#EAE6DF]">
-              <div className="flex h-[240px] flex-col justify-between p-5 sm:h-[280px]">
+              <img
+                src="https://res.cloudinary.com/datmsosje/image/upload/v1797059930/FHU_PDP_2_lfu1yd.webp"
+                alt="Hồ sơ mã số học sinh & nhập xuất Excel"
+                className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10" />
+              <div className="relative z-10 flex h-[240px] flex-col justify-between p-5 sm:h-[280px]">
                 <div
                   data-card-badge
                   className="inline-block w-[240px] max-w-[85%] rounded-2xl bg-white px-5 py-4 text-xs font-bold uppercase leading-snug text-[#0B0D12] shadow-xs sm:text-sm"
                 >
                   HỒ SƠ MÃ SỐ HỌC SINH &amp; NHẬP XUẤT EXCEL
                 </div>
-                <div className="flex items-end justify-between">
-                  <span className="text-xs font-medium uppercase tracking-widest text-black/45">
-                    Khung ảnh 02
-                  </span>
+                <div className="flex items-end justify-end">
                   <span
                     data-tilt-btn
                     className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-white text-[#0B0D12] shadow-sm will-change-transform sm:h-14 sm:w-14"
@@ -675,8 +681,14 @@ export default function LandingStory() {
           </div>
 
           <div className="grid gap-6 sm:grid-cols-2 md:col-span-9">
-            <div data-zoom-card className="group overflow-hidden rounded-[28px] bg-[#E8E4DC]">
-              <div className="flex h-[300px] flex-col justify-between p-6 sm:h-[340px]">
+            <div data-zoom-card className="group relative overflow-hidden rounded-[28px] bg-[#E8E4DC]">
+              <img
+                src="https://res.cloudinary.com/datmsosje/image/upload/v1797059820/FHU_Xetuyen-scaled_awicct.webp"
+                alt="Điều phối xe tuyến & xác nhận bàn giao học sinh"
+                className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10" />
+              <div className="relative z-10 flex h-[300px] flex-col justify-between p-6 sm:h-[340px]">
                 <div
                   data-card-badge
                   className="inline-block w-[240px] max-w-[85%] rounded-2xl bg-white px-5 py-4 text-xs font-bold uppercase leading-snug text-[#0B0D12] shadow-xs sm:text-sm"
@@ -687,10 +699,7 @@ export default function LandingStory() {
                   <br />
                   BÀN GIAO HỌC SINH
                 </div>
-                <div className="flex items-end justify-between">
-                  <span className="text-xs font-medium uppercase tracking-widest text-black/45">
-                    Khung ảnh 03
-                  </span>
+                <div className="flex items-end justify-end">
                   <span
                     data-tilt-btn
                     className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-white text-[#0B0D12] shadow-sm will-change-transform sm:h-14 sm:w-14"
@@ -701,8 +710,14 @@ export default function LandingStory() {
               </div>
             </div>
 
-            <div data-zoom-card className="group overflow-hidden rounded-[28px] bg-[#E2E6EC]">
-              <div className="flex h-[300px] flex-col justify-between p-6 sm:h-[340px]">
+            <div data-zoom-card className="group relative overflow-hidden rounded-[28px] bg-[#E2E6EC]">
+              <img
+                src="https://res.cloudinary.com/datmsosje/image/upload/v1797059820/Dai-su-truyen-thong-FPT-School-Millennia-1_w0vnse.webp"
+                alt="Truyền thông duyệt bài & bảo vệ quyền hình ảnh"
+                className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10" />
+              <div className="relative z-10 flex h-[300px] flex-col justify-between p-6 sm:h-[340px]">
                 <div
                   data-card-badge
                   className="inline-block w-[240px] max-w-[85%] rounded-2xl bg-white px-5 py-4 text-xs font-bold uppercase leading-snug text-[#0B0D12] shadow-xs sm:text-sm"
@@ -713,10 +728,7 @@ export default function LandingStory() {
                   <br />
                   HÌNH ẢNH
                 </div>
-                <div className="flex items-end justify-between">
-                  <span className="text-xs font-medium uppercase tracking-widest text-black/45">
-                    Khung ảnh 04
-                  </span>
+                <div className="flex items-end justify-end">
                   <span
                     data-tilt-btn
                     className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-white text-[#0B0D12] shadow-sm will-change-transform sm:h-14 sm:w-14"
