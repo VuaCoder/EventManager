@@ -203,7 +203,7 @@ export default function LoginModal({ open, onClose, onAuthSuccess, notice }: Log
       notify(
         'error',
         'Không thể kết nối máy chủ',
-        'Vui lòng kiểm tra backend API đang chạy ở cổng 4000.',
+        `Không thể kết nối tới API (${API_BASE_URL}). Vui lòng kiểm tra cấu hình backend và CORS.`,
       );
     } finally {
       setSubmitting(false);
@@ -239,7 +239,7 @@ export default function LoginModal({ open, onClose, onAuthSuccess, notice }: Log
       notify(
         'error',
         'Không thể kết nối máy chủ',
-        'Vui lòng kiểm tra backend API đang chạy ở cổng 4000.',
+        `Không thể kết nối tới API (${API_BASE_URL}). Vui lòng kiểm tra cấu hình backend và CORS.`,
       );
     } finally {
       setSubmitting(false);
