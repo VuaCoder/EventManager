@@ -364,7 +364,7 @@ export default function DashboardShell({
           >
             <img
               src="/favicon-32x32.png"
-              alt="Event Management"
+              alt="FClub SmartOps"
               className="h-8 w-8 shrink-0 rounded-xl object-cover"
             />
             {expanded && (
@@ -373,7 +373,7 @@ export default function DashboardShell({
                   isDark ? 'text-white' : 'text-[#0B0D12]'
                 }`}
               >
-                EVENT MANAGEMENT
+                FClub SmartOps
               </span>
             )}
           </Link>
