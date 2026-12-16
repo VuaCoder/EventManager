@@ -136,6 +136,7 @@ const NAV_ITEMS: NavItem[] = [
     roles: [
       UserRole.SUPER_ADMIN,
       UserRole.CLUB_ADMIN,
+      UserRole.CLUB_TEACHER,
       UserRole.TRANSPORT_STAFF,
       UserRole.HOMEROOM_TEACHER,
     ],

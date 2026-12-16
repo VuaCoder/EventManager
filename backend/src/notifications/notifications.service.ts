@@ -1,11 +1,14 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { NotificationChannel, NotificationStatus, Prisma, UserRole } from '@prisma/client';
 import {
+  AdminTransportStudentRow,
   InAppNotificationItem,
   NotificationsListResponse,
   ParentNotificationHistoryItem,
   ParentRecipientItem,
+  TransportHandoverStatus,
   TransportRouteItem,
+  TransportStudentClubInfo,
   UserRole as SharedUserRole,
 } from '@scms/shared';
 import nodemailer from 'nodemailer';
@@ -236,28 +239,256 @@ export class NotificationsService {
     });
   }
 
-  async getTransportRoutes(): Promise<{ routes: TransportRouteItem[] }> {
-    const routes = await this.prisma.transportRoute.findMany({
-      orderBy: [{ isActive: 'desc' }, { code: 'asc' }],
-      include: {
-        students: {
-          where: { isActive: true },
-          orderBy: { fullName: 'asc' },
-          select: {
-            id: true,
-            mshs: true,
-            fullName: true,
-            className: true,
-            parentName: true,
-            parentPhone: true,
-            parentEmail: true,
-          },
-        },
-      },
-    });
+  private getVnDateString(date = new Date()): string {
+    return new Date(date.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+  }
 
-    return {
-      routes: routes.map((r) => ({
+  private normalizeDate(dateParam?: string): string {
+    if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
+      return dateParam;
+    }
+    return this.getVnDateString();
+  }
+
+  private extractEndTime(scheduleRule: string | null | undefined): string {
+    if (!scheduleRule) return '16:50';
+    const match = scheduleRule.match(/-\s*(\d{1,2})[:h](\d{2})/i);
+    if (!match) return '16:50';
+    return `${match[1].padStart(2, '0')}:${match[2]}`;
+  }
+
+  private isAfterBusDeparture(endTime: string): boolean {
+    const [h, m] = endTime.split(':').map(Number);
+    const mins = (Number.isFinite(h) ? h : 16) * 60 + (Number.isFinite(m) ? m : 50);
+    return mins > 16 * 60 + 50;
+  }
+
+  async notifyUsers(params: {
+    senderId: string;
+    senderName: string;
+    senderRole: UserRole;
+    recipientIds: string[];
+    targetRoles: UserRole[];
+    title: string;
+    message: string;
+  }): Promise<number> {
+    const uniqueIds = Array.from(new Set(params.recipientIds));
+    if (uniqueIds.length === 0) return 0;
+
+    const createdLogs = await Promise.all(
+      uniqueIds.map((recipientId) =>
+        this.prisma.auditLog.create({
+          data: {
+            actorId: params.senderId,
+            action: 'IN_APP_NOTIFICATION',
+            entityType: 'UserNotification',
+            entityId: recipientId,
+            metadata: {
+              title: params.title,
+              message: params.message,
+              senderName: params.senderName,
+              senderRole: params.senderRole,
+              targetRoles: params.targetRoles,
+              isRead: false,
+              readAt: null,
+            } as Prisma.InputJsonValue,
+          },
+        }),
+      ),
+    );
+
+    for (const log of createdLogs) {
+      if (!log.entityId) continue;
+      const item = this.toNotificationItem(log);
+      this.stream$.next({
+        recipientId: log.entityId,
+        item,
+      });
+      this.gateway.emitToUser(log.entityId, item);
+    }
+
+    return createdLogs.length;
+  }
+
+  async notifyRoles(params: {
+    senderId: string;
+    senderName: string;
+    senderRole: UserRole;
+    targetRoles: UserRole[];
+    title: string;
+    message: string;
+  }): Promise<number> {
+    const users = await this.prisma.user.findMany({
+      where: { isActive: true, role: { in: params.targetRoles } },
+      select: { id: true },
+    });
+    return this.notifyUsers({
+      senderId: params.senderId,
+      senderName: params.senderName,
+      senderRole: params.senderRole,
+      recipientIds: users.map((u) => u.id),
+      targetRoles: params.targetRoles,
+      title: params.title,
+      message: params.message,
+    });
+  }
+
+  private async getTransportStateMaps(date: string) {
+    const [handoverLogs, teacherNotifyLogs] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        where: {
+          action: 'TRANSPORT_HANDOVER_STATE',
+          entityType: 'StudentTransportDay',
+          entityId: { startsWith: `${date}:` },
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.auditLog.findMany({
+        where: {
+          action: 'TRANSPORT_TEACHER_NOTIFIED',
+          entityType: 'StudentTransportDay',
+          entityId: { startsWith: `${date}:` },
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
+    ]);
+
+    const handoverMap = new Map<
+      string,
+      { status: TransportHandoverStatus; note: string | null }
+    >();
+    for (const log of handoverLogs) {
+      if (!log.entityId) continue;
+      const studentId = log.entityId.slice(date.length + 1);
+      const meta = (log.metadata || {}) as Record<string, unknown>;
+      const status = (meta.status as TransportHandoverStatus) || 'PENDING';
+      const note =
+        typeof meta.note === 'string' && meta.note.trim().length > 0
+          ? meta.note.trim()
+          : null;
+      handoverMap.set(studentId, { status, note });
+    }
+
+    const teacherNotifyMap = new Map<string, string>();
+    for (const log of teacherNotifyLogs) {
+      if (!log.entityId) continue;
+      const studentId = log.entityId.slice(date.length + 1);
+      teacherNotifyMap.set(studentId, log.createdAt.toISOString());
+    }
+
+    return { handoverMap, teacherNotifyMap };
+  }
+
+  async getTransportRoutes(dateParam?: string): Promise<{
+    date: string;
+    clubs: { id: string; code: string; name: string }[];
+    routes: TransportRouteItem[];
+  }> {
+    const date = this.normalizeDate(dateParam);
+    const [{ handoverMap, teacherNotifyMap }, routes, allClubs] =
+      await Promise.all([
+        this.getTransportStateMaps(date),
+        this.prisma.transportRoute.findMany({
+          orderBy: [{ isActive: 'desc' }, { code: 'asc' }],
+          include: {
+            students: {
+              where: { isActive: true },
+              orderBy: { fullName: 'asc' },
+              include: {
+                enrollments: {
+                  where: { isActive: true },
+                  include: {
+                    club: {
+                      include: {
+                        teachers: {
+                          orderBy: { isLead: 'desc' },
+                          include: {
+                            teacher: { select: { fullName: true } },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        }),
+        this.prisma.club.findMany({
+          where: { isActive: true },
+          orderBy: { name: 'asc' },
+          select: { id: true, code: true, name: true },
+        }),
+      ]);
+
+    const mappedRoutes: TransportRouteItem[] = routes.map((r) => {
+      const routeClubSet = new Set<string>();
+      const counts = {
+        handedOver: 0,
+        needsVerification: 0,
+        alert: 0,
+        pending: 0,
+      };
+
+      const students = r.students.map((s) => {
+        const clubs: TransportStudentClubInfo[] = s.enrollments.map((e) => {
+          routeClubSet.add(e.club.name);
+          const endTime = this.extractEndTime(e.club.scheduleRule);
+          return {
+            clubId: e.club.id,
+            clubCode: e.club.code,
+            clubName: e.club.name,
+            endTime,
+            teacherName: e.club.teachers[0]?.teacher.fullName || null,
+            afterBusDeparture: this.isAfterBusDeparture(endTime),
+          };
+        });
+
+        const state = handoverMap.get(s.id);
+        const handoverStatus: TransportHandoverStatus =
+          state?.status || 'PENDING';
+        const handoverNote = state?.note || null;
+
+        if (handoverStatus === 'HANDED_OVER') counts.handedOver += 1;
+        else if (handoverStatus === 'NEEDS_VERIFICATION')
+          counts.needsVerification += 1;
+        else if (handoverStatus === 'ALERT') counts.alert += 1;
+        else counts.pending += 1;
+
+        const hasLateClub = clubs.some((c) => c.afterBusDeparture);
+        const needsAttention =
+          handoverStatus === 'NEEDS_VERIFICATION' ||
+          handoverStatus === 'ALERT' ||
+          hasLateClub;
+
+        let attentionReason: string | null = null;
+        if (handoverStatus === 'ALERT') {
+          attentionReason = 'Cảnh báo cần kiểm tra gấp';
+        } else if (handoverStatus === 'NEEDS_VERIFICATION') {
+          attentionReason = 'Cần xác minh thông tin ra về';
+        } else if (hasLateClub) {
+          attentionReason = 'CLB kết thúc sau giờ xe chạy (16:50)';
+        }
+
+        return {
+          id: s.id,
+          mshs: s.mshs,
+          fullName: s.fullName,
+          className: s.className,
+          parentName: s.parentName,
+          parentPhone: s.parentPhone,
+          parentEmail: s.parentEmail,
+          clubNames: clubs.map((c) => c.clubName),
+          clubs,
+          handoverStatus,
+          handoverNote,
+          needsAttention,
+          attentionReason,
+          notifiedTeacher: teacherNotifyMap.has(s.id),
+        };
+      });
+
+      return {
         id: r.id,
         code: r.code,
         name: r.name,
@@ -265,9 +496,321 @@ export class NotificationsService {
         driverPhone: r.driverPhone,
         monitorName: r.monitorName,
         isActive: r.isActive,
-        studentCount: r.students.length,
-        students: r.students,
-      })),
+        studentCount: students.length,
+        clubNames: Array.from(routeClubSet).sort(),
+        handoverCounts: counts,
+        students,
+      };
+    });
+
+    return {
+      date,
+      clubs: allClubs,
+      routes: mappedRoutes,
+    };
+  }
+
+  async getTransportRouteDetail(routeId: string, dateParam?: string) {
+    const data = await this.getTransportRoutes(dateParam);
+    const route = data.routes.find((r) => r.id === routeId);
+    if (!route) {
+      throw new NotFoundException('Không tìm thấy tuyến xe.');
+    }
+    return {
+      date: data.date,
+      route,
+    };
+  }
+
+  async updateRouteHandoverBulk(
+    actor: RequestUser,
+    routeId: string,
+    payload: {
+      date?: string;
+      status: TransportHandoverStatus;
+      note?: string;
+    },
+  ) {
+    const date = this.normalizeDate(payload.date);
+    const route = await this.prisma.transportRoute.findUnique({
+      where: { id: routeId },
+      include: {
+        students: { where: { isActive: true }, select: { id: true } },
+      },
+    });
+    if (!route) {
+      throw new NotFoundException('Không tìm thấy tuyến xe.');
+    }
+
+    const noteText = payload.note?.trim() || null;
+
+    await Promise.all(
+      route.students.map((s) =>
+        this.prisma.auditLog.create({
+          data: {
+            actorId: actor.id,
+            action: 'TRANSPORT_HANDOVER_STATE',
+            entityType: 'StudentTransportDay',
+            entityId: `${date}:${s.id}`,
+            metadata: {
+              status: payload.status,
+              note: noteText,
+              updatedBy: actor.fullName,
+            } as Prisma.InputJsonValue,
+          },
+        }),
+      ),
+    );
+
+    if (
+      payload.status === 'NEEDS_VERIFICATION' ||
+      payload.status === 'ALERT'
+    ) {
+      const label =
+        payload.status === 'ALERT' ? 'Cảnh báo xe tuyến' : 'Cần xác minh xe tuyến';
+      await this.notifyRoles({
+        senderId: actor.id,
+        senderName: actor.fullName,
+        senderRole: actor.role as UserRole,
+        targetRoles: [
+          UserRole.CLUB_ADMIN,
+          UserRole.HOMEROOM_TEACHER,
+          UserRole.TRANSPORT_STAFF,
+        ],
+        title: `[${route.code}] ${label}`,
+        message: `${actor.fullName} đánh dấu ${route.name} (${date}) trạng thái "${label}"${noteText ? `: ${noteText}` : '.'}`,
+      });
+    }
+
+    return {
+      updatedCount: route.students.length,
+      status: payload.status,
+    };
+  }
+
+  async updateStudentHandover(
+    actor: RequestUser,
+    studentId: string,
+    payload: {
+      date?: string;
+      status: TransportHandoverStatus;
+      note?: string | null;
+    },
+  ) {
+    const date = this.normalizeDate(payload.date);
+    const student = await this.prisma.student.findUnique({
+      where: { id: studentId },
+    });
+    if (!student) {
+      throw new NotFoundException('Không tìm thấy học sinh.');
+    }
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: actor.id,
+        action: 'TRANSPORT_HANDOVER_STATE',
+        entityType: 'StudentTransportDay',
+        entityId: `${date}:${studentId}`,
+        metadata: {
+          status: payload.status,
+          note: payload.note?.trim() || null,
+          updatedBy: actor.fullName,
+        } as Prisma.InputJsonValue,
+      },
+    });
+
+    return { updated: true };
+  }
+
+  async getAdminTransportOverview(dateParam?: string): Promise<{
+    date: string;
+    summary: {
+      totalStudents: number;
+      notifiedCount: number;
+      unnotifiedCount: number;
+      attentionCount: number;
+    };
+    routes: { id: string; code: string; name: string }[];
+    rows: AdminTransportStudentRow[];
+  }> {
+    const date = this.normalizeDate(dateParam);
+    const [{ handoverMap, teacherNotifyMap }, routes] = await Promise.all([
+      this.getTransportStateMaps(date),
+      this.prisma.transportRoute.findMany({
+        where: { isActive: true },
+        orderBy: { code: 'asc' },
+        include: {
+          students: {
+            where: { isActive: true },
+            orderBy: { fullName: 'asc' },
+            include: {
+              enrollments: {
+                where: { isActive: true },
+                include: {
+                  club: {
+                    include: {
+                      teachers: {
+                        orderBy: { isLead: 'desc' },
+                        include: {
+                          teacher: { select: { fullName: true } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    ]);
+
+    const rows: AdminTransportStudentRow[] = [];
+    let notifiedCount = 0;
+    let attentionCount = 0;
+
+    for (const r of routes) {
+      for (const s of r.students) {
+        const clubs: TransportStudentClubInfo[] = s.enrollments.map((e) => {
+          const endTime = this.extractEndTime(e.club.scheduleRule);
+          return {
+            clubId: e.club.id,
+            clubCode: e.club.code,
+            clubName: e.club.name,
+            endTime,
+            teacherName: e.club.teachers[0]?.teacher.fullName || null,
+            afterBusDeparture: this.isAfterBusDeparture(endTime),
+          };
+        });
+
+        const state = handoverMap.get(s.id);
+        const handoverStatus: TransportHandoverStatus =
+          state?.status || 'PENDING';
+        const notifiedAt = teacherNotifyMap.get(s.id) || null;
+        const notifiedTeacher = Boolean(notifiedAt);
+        const needsAttention =
+          clubs.some((c) => c.afterBusDeparture) ||
+          handoverStatus === 'ALERT' ||
+          handoverStatus === 'NEEDS_VERIFICATION';
+
+        if (notifiedTeacher) notifiedCount += 1;
+        if (needsAttention) attentionCount += 1;
+
+        rows.push({
+          studentId: s.id,
+          mshs: s.mshs,
+          fullName: s.fullName,
+          className: s.className,
+          routeId: r.id,
+          routeCode: r.code,
+          routeName: r.name,
+          gatherTime: '16:40',
+          departureTime: '16:50',
+          clubs,
+          handoverStatus,
+          handoverNote: state?.note || null,
+          notifiedTeacher,
+          notifiedAt,
+          needsAttention,
+        });
+      }
+    }
+
+    return {
+      date,
+      summary: {
+        totalStudents: rows.length,
+        notifiedCount,
+        unnotifiedCount: rows.length - notifiedCount,
+        attentionCount,
+      },
+      routes: routes.map((r) => ({ id: r.id, code: r.code, name: r.name })),
+      rows,
+    };
+  }
+
+  async notifyClubTeachersForTransport(
+    actor: RequestUser,
+    payload: { date?: string; studentIds?: string[] },
+  ) {
+    const date = this.normalizeDate(payload.date);
+    const whereStudent: Prisma.StudentWhereInput = {
+      isActive: true,
+      defaultRouteId: { not: null },
+      ...(payload.studentIds && payload.studentIds.length > 0
+        ? { id: { in: payload.studentIds } }
+        : {}),
+    };
+
+    const students = await this.prisma.student.findMany({
+      where: whereStudent,
+      include: {
+        defaultRoute: true,
+        enrollments: {
+          where: { isActive: true },
+          include: {
+            club: {
+              include: {
+                teachers: { select: { teacherId: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (students.length === 0) {
+      return { notifiedStudents: 0, notifiedTeachers: 0 };
+    }
+
+    // Record teacher notification status for each student
+    await Promise.all(
+      students.map((s) =>
+        this.prisma.auditLog.create({
+          data: {
+            actorId: actor.id,
+            action: 'TRANSPORT_TEACHER_NOTIFIED',
+            entityType: 'StudentTransportDay',
+            entityId: `${date}:${s.id}`,
+            metadata: {
+              notifiedBy: actor.fullName,
+              routeCode: s.defaultRoute?.code || null,
+            } as Prisma.InputJsonValue,
+          },
+        }),
+      ),
+    );
+
+    // Group students per club teacher to send clean Socket.IO notifications
+    const teacherStudentsMap = new Map<string, string[]>();
+    for (const s of students) {
+      const label = `${s.fullName} (${s.className} - ${s.defaultRoute?.code || 'Xe tuyến'})`;
+      for (const enr of s.enrollments) {
+        for (const t of enr.club.teachers) {
+          const list = teacherStudentsMap.get(t.teacherId) || [];
+          if (!list.includes(label)) list.push(label);
+          teacherStudentsMap.set(t.teacherId, list);
+        }
+      }
+    }
+
+    await Promise.all(
+      Array.from(teacherStudentsMap.entries()).map(([teacherId, list]) =>
+        this.notifyUsers({
+          senderId: actor.id,
+          senderName: actor.fullName,
+          senderRole: actor.role as UserRole,
+          recipientIds: [teacherId],
+          targetRoles: [UserRole.CLUB_TEACHER],
+          title: `Nhắc cho học sinh xe tuyến ra về (${date})`,
+          message: `Vui lòng cho ${list.length} học sinh ra về đúng giờ xe tuyến (tập trung 16:40, xe chạy 16:50): ${list.slice(0, 5).join(', ')}${list.length > 5 ? ` và ${list.length - 5} học sinh khác.` : '.'}`,
+        }),
+      ),
+    );
+
+    return {
+      notifiedStudents: students.length,
+      notifiedTeachers: teacherStudentsMap.size,
     };
   }
 

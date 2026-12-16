@@ -5,11 +5,12 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Sse,
   UseGuards,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { UserRole } from '@scms/shared';
+import { TransportHandoverStatus, UserRole } from '@scms/shared';
 import { Observable } from 'rxjs';
 import { CurrentUser, RequestUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -67,12 +68,86 @@ export class NotificationsController {
   @Roles(
     UserRole.SUPER_ADMIN,
     UserRole.CLUB_ADMIN,
+    UserRole.CLUB_TEACHER,
     UserRole.TRANSPORT_STAFF,
     UserRole.HOMEROOM_TEACHER,
   )
   @ApiOperation({ summary: 'Lấy danh sách tuyến xe và học sinh đăng ký' })
-  async getTransportRoutes() {
-    return this.notificationsService.getTransportRoutes();
+  async getTransportRoutes(@Query('date') date?: string) {
+    return this.notificationsService.getTransportRoutes(date);
+  }
+
+  @Get('transport/routes/:routeId')
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.CLUB_ADMIN,
+    UserRole.CLUB_TEACHER,
+    UserRole.TRANSPORT_STAFF,
+    UserRole.HOMEROOM_TEACHER,
+  )
+  @ApiOperation({ summary: 'Lấy chi tiết tuyến xe theo ngày' })
+  async getTransportRouteDetail(
+    @Param('routeId') routeId: string,
+    @Query('date') date?: string,
+  ) {
+    return this.notificationsService.getTransportRouteDetail(routeId, date);
+  }
+
+  @Patch('transport/routes/:routeId/handover-bulk')
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.CLUB_ADMIN,
+    UserRole.CLUB_TEACHER,
+    UserRole.TRANSPORT_STAFF,
+    UserRole.HOMEROOM_TEACHER,
+  )
+  @ApiOperation({ summary: 'Cập nhật trạng thái bàn giao cho cả tuyến xe' })
+  async updateRouteHandoverBulk(
+    @CurrentUser() user: RequestUser,
+    @Param('routeId') routeId: string,
+    @Body()
+    body: { date?: string; status: TransportHandoverStatus; note?: string },
+  ) {
+    return this.notificationsService.updateRouteHandoverBulk(user, routeId, body);
+  }
+
+  @Patch('transport/students/:studentId/handover')
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.CLUB_ADMIN,
+    UserRole.CLUB_TEACHER,
+    UserRole.TRANSPORT_STAFF,
+    UserRole.HOMEROOM_TEACHER,
+  )
+  @ApiOperation({ summary: 'Cập nhật trạng thái & ghi chú xe tuyến của học sinh' })
+  async updateStudentHandover(
+    @CurrentUser() user: RequestUser,
+    @Param('studentId') studentId: string,
+    @Body()
+    body: {
+      date?: string;
+      status: TransportHandoverStatus;
+      note?: string | null;
+    },
+  ) {
+    return this.notificationsService.updateStudentHandover(user, studentId, body);
+  }
+
+  @Get('transport/admin-overview')
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN)
+  @ApiOperation({ summary: 'Tổng quan theo dõi học sinh xe tuyến cho Chủ nhiệm CLB' })
+  async getAdminTransportOverview(@Query('date') date?: string) {
+    return this.notificationsService.getAdminTransportOverview(date);
+  }
+
+  @Post('transport/notify-teachers')
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN)
+  @ApiOperation({ summary: 'Báo giáo viên CLB cho học sinh xe tuyến ra về' })
+  async notifyTeachersForTransport(
+    @CurrentUser() user: RequestUser,
+    @Body() body: { date?: string; studentIds?: string[] },
+  ) {
+    return this.notificationsService.notifyClubTeachersForTransport(user, body);
   }
 
   @Post('transport/notify')
