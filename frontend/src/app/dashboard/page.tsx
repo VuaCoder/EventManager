@@ -495,7 +495,7 @@ function ClubAdminBentoSection({
       <div
         className={`flex flex-col justify-between rounded-2xl border p-6 md:col-span-3 ${cardClass}`}
       >
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex items-end justify-between gap-2">
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-black/55 dark:text-white/55">
               Chưa tổ chức học bù
@@ -503,18 +503,18 @@ function ClubAdminBentoSection({
             <div className="mt-2 font-display text-3xl font-extrabold text-amber-500">
               {stats.pendingMakeupCount}
             </div>
-            <a
-              href="#makeup-section"
-              className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#F37021] hover:underline"
-            >
-              <span>Xếp lịch học bù</span>
-              <ArrowUpRight className="h-3 w-3" />
-            </a>
           </div>
-          <CalendarClock className="h-5 w-5 shrink-0 text-amber-500" />
+          <a
+            href="#makeup-section"
+            aria-label="Xếp lịch học bù"
+            title="Xếp lịch học bù"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#F37021] transition hover:bg-[#F37021]/10"
+          >
+            <ArrowUpRight className="h-4 w-4" />
+          </a>
         </div>
 
-        <div className="mt-4 flex items-end justify-between border-t border-black/8 pt-4 dark:border-white/10">
+        <div className="mt-5 flex items-end justify-between border-t border-black/8 pt-4 dark:border-white/10">
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-black/55 dark:text-white/55">
               Vắng ≥ 2 buổi
@@ -525,10 +525,11 @@ function ClubAdminBentoSection({
           </div>
           <Link
             href="/club-admin/reports"
-            className="inline-flex items-center gap-1 rounded-lg bg-red-500/10 px-2.5 py-1 text-[11px] font-bold text-red-600 transition hover:bg-red-500 hover:text-white dark:text-red-400"
+            aria-label="Xem báo cáo chi tiết"
+            title="Xem báo cáo chi tiết"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#F37021] transition hover:bg-[#F37021]/10"
           >
-            <span>Chi tiết</span>
-            <ArrowUpRight className="h-3 w-3" />
+            <ArrowUpRight className="h-4 w-4" />
           </Link>
         </div>
       </div>
