@@ -187,21 +187,39 @@ function AttendanceDonutChart({
         </div>
       </div>
 
-      <div className="grid flex-1 grid-cols-2 gap-x-4 gap-y-2 text-xs">
-        {segments.map((seg) => (
-          <div key={seg.label} className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 truncate">
-              <span
-                className="h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: seg.color }}
-              />
-              <span className={isDark ? 'text-white/75' : 'text-black/70'}>
-                {seg.label}
-              </span>
-            </span>
-            <span className="font-mono font-bold">{seg.value}</span>
-          </div>
-        ))}
+      <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
+        {segments.map((seg) => {
+          const pct =
+            total > 0 ? Math.round((seg.value / total) * 1000) / 10 : 0;
+          return (
+            <div
+              key={seg.label}
+              className={`rounded-xl border px-4 py-3 ${
+                isDark
+                  ? 'border-white/10 bg-[#0E1117]'
+                  : 'border-black/8 bg-[#FAF9F7]'
+              }`}
+            >
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: seg.color }}
+                />
+                <span className={isDark ? 'text-white/70' : 'text-black/65'}>
+                  {seg.label}
+                </span>
+              </div>
+              <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                <span className="font-display text-xl font-extrabold">
+                  {seg.value}
+                </span>
+                <span className="font-mono text-[11px] font-semibold opacity-60">
+                  {pct}%
+                </span>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
