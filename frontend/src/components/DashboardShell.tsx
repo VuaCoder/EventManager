@@ -22,6 +22,7 @@ import {
   PanelLeftOpen,
   Search,
   Settings,
+  ShieldAlert,
   Sun,
   UserCheck,
   Users,
@@ -169,6 +170,18 @@ const NAV_ITEMS: NavItem[] = [
     keywords: 'bao cao tong hop chuyen can clb',
     icon: <BarChart3 className="h-4 w-4 shrink-0" />,
     roles: [UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN],
+  },
+  {
+    href: '/club-admin/absence-alerts',
+    label: 'Cảnh báo vắng học',
+    group: 'Vận hành & Liên lạc',
+    keywords: 'canh bao vang hoc som theo doi nghi hoc',
+    icon: <ShieldAlert className="h-4 w-4 shrink-0" />,
+    roles: [
+      UserRole.CLUB_ADMIN,
+      UserRole.SUPER_ADMIN,
+      UserRole.HOMEROOM_TEACHER,
+    ],
   },
 ];
 

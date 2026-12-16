@@ -202,6 +202,30 @@ export interface PendingMakeupSessionItem {
   reason: string;
 }
 
+export type AbsenceWarningSeverity = 'CRITICAL' | 'WARNING' | 'WATCH';
+
+export interface AbsenceWarningRow {
+  alertId: string | null;
+  studentId: string;
+  mshs: string;
+  fullName: string;
+  className: string;
+  parentName: string | null;
+  parentPhone: string | null;
+  parentEmail: string | null;
+  clubId: string;
+  clubCode: string;
+  clubName: string;
+  validSessionsCount: number;
+  excusedCount: number;
+  unexcusedCount: number;
+  consecutiveAbsences: number;
+  totalAbsences: number;
+  severity: AbsenceWarningSeverity;
+  status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
+  resolvedNote: string | null;
+}
+
 export interface ClubAdminDashboardStats {
   activeClubsCount: number;
   totalStudentsCount: number;

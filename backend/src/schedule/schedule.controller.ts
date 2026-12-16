@@ -149,5 +149,45 @@ export class ScheduleController {
   async getClubDetail(@Param('id') id: string) {
     return this.scheduleService.getClubDetail(id);
   }
+
+  @Get('absence-alerts')
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN, UserRole.HOMEROOM_TEACHER)
+  @ApiOperation({ summary: 'Theo dõi vắng học & cảnh báo sớm theo CLB' })
+  async getAbsenceAlerts(
+    @Query('severity') severity?: string,
+    @Query('status') status?: string,
+    @Query('clubId') clubId?: string,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.scheduleService.getAbsenceEarlyWarnings({
+      severity,
+      status,
+      clubId,
+      search,
+      page: page ? Number(page) : undefined,
+      pageSize: pageSize ? Number(pageSize) : undefined,
+    });
+  }
+
+  @Post('absence-alerts/resolve')
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN, UserRole.HOMEROOM_TEACHER)
+  @ApiOperation({ summary: 'Cập nhật trạng thái & ghi chú xử lý cảnh báo vắng học' })
+  async resolveAbsenceAlert(
+    @Body()
+    body: {
+      alertId?: string | null;
+      studentId: string;
+      clubId: string;
+      status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
+      resolvedNote?: string;
+      severity?: 'CRITICAL' | 'WARNING' | 'WATCH';
+      consecutiveAbsences?: number;
+      totalUnexcused?: number;
+    },
+  ) {
+    return this.scheduleService.resolveAbsenceWarning(body);
+  }
 }
 
