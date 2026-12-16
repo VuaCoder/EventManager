@@ -556,7 +556,16 @@ export default function LandingStory() {
           <h1 className="font-display text-5xl font-bold tracking-tight text-white sm:text-7xl lg:text-[96px] lg:leading-[1.02]">
             <WordReveal text="FClub SmartOps" immediate />
           </h1>
-          <div className="hero-fade mt-3 flex justify-end">
+          <div className="hero-fade mt-4 flex flex-wrap items-center justify-between gap-4">
+            <button
+              type="button"
+              disabled={checkingStart}
+              onClick={handleStartNowClick}
+              className="group inline-flex cursor-pointer items-center gap-3 rounded-full bg-[#F37021] px-6 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-[#d95f18] disabled:opacity-70"
+            >
+              <span>{checkingStart ? 'Đang kiểm tra...' : 'Bắt đầu ngay'}</span>
+              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+            </button>
             <p className="max-w-[300px] text-right text-xs font-medium uppercase leading-relaxed tracking-wider text-white/80">
               Nền tảng quản lý CLB giáo dục tích hợp AI tại FPT School Huế
             </p>
@@ -982,33 +991,14 @@ export default function LandingStory() {
             </div>
           </div>
 
-          <div className="mt-12 flex flex-col items-start justify-between gap-6 border-t border-white/10 pt-8 md:flex-row md:items-center">
-            <form
-              onSubmit={handleSubscribe}
-              className="flex w-full max-w-md items-center justify-between rounded-xl bg-white px-4 py-2.5 text-[#0B0D12]"
-            >
-              <input
-                type="email"
-                value={newsletterEmail}
-                onChange={(e) => setNewsletterEmail(e.target.value)}
-                placeholder={
-                  subscribed ? 'Đã đăng ký nhận thông báo!' : 'Đăng ký nhận bản tin câu lạc bộ'
-                }
-                className="w-full bg-transparent text-sm outline-none placeholder:text-black/45"
-              />
-              <button
-                type="submit"
-                aria-label="Đăng ký"
-                className="ml-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0B0D12] text-white transition hover:bg-[#F37021]"
-              >
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </form>
+          <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 text-center md:flex-row md:text-left">
+            <div className="text-sm text-white/60">
+              FPT School Huế • FClub SmartOps
+            </div>
 
             <div className="text-sm leading-relaxed text-white/60 md:text-right">
               <div>Khu Đô thị Mới An Vân Dương, Phường Thủy Thanh</div>
               <div>Thị xã Hương Thủy, Thành phố Huế</div>
-              <div>FPT School Huế • FClub SmartOps</div>
             </div>
           </div>
         </div>

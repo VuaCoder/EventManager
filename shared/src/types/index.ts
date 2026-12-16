@@ -189,6 +189,43 @@ export interface HomeroomAbsenceTargetItem {
   parentRequestReason: string | null;
 }
 
+export interface PendingMakeupSessionItem {
+  id: string;
+  clubId: string;
+  clubCode: string;
+  clubName: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  location: string;
+  teacherName: string | null;
+  reason: string;
+}
+
+export type AbsenceWarningSeverity = 'CRITICAL' | 'WARNING' | 'WATCH';
+
+export interface AbsenceWarningRow {
+  alertId: string | null;
+  studentId: string;
+  mshs: string;
+  fullName: string;
+  className: string;
+  parentName: string | null;
+  parentPhone: string | null;
+  parentEmail: string | null;
+  clubId: string;
+  clubCode: string;
+  clubName: string;
+  validSessionsCount: number;
+  excusedCount: number;
+  unexcusedCount: number;
+  consecutiveAbsences: number;
+  totalAbsences: number;
+  severity: AbsenceWarningSeverity;
+  status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
+  resolvedNote: string | null;
+}
+
 export interface ClubAdminDashboardStats {
   activeClubsCount: number;
   totalStudentsCount: number;
@@ -210,6 +247,7 @@ export interface ClubAdminDashboardStats {
     studentCount: number;
     sessionCount: number;
   }[];
+  pendingMakeupSessions: PendingMakeupSessionItem[];
   tasks: DashboardTaskItem[];
 }
 
@@ -360,6 +398,21 @@ export interface ClubDetailResponse {
   };
 }
 
+export type TransportHandoverStatus =
+  | 'PENDING'
+  | 'HANDED_OVER'
+  | 'NEEDS_VERIFICATION'
+  | 'ALERT';
+
+export interface TransportStudentClubInfo {
+  clubId: string;
+  clubCode: string;
+  clubName: string;
+  endTime: string;
+  teacherName: string | null;
+  afterBusDeparture: boolean;
+}
+
 export interface TransportRouteStudentItem {
   id: string;
   mshs: string;
@@ -368,6 +421,13 @@ export interface TransportRouteStudentItem {
   parentName: string;
   parentPhone: string;
   parentEmail: string | null;
+  clubNames: string[];
+  clubs: TransportStudentClubInfo[];
+  handoverStatus: TransportHandoverStatus;
+  handoverNote: string | null;
+  needsAttention: boolean;
+  attentionReason: string | null;
+  notifiedTeacher: boolean;
 }
 
 export interface TransportRouteItem {
@@ -379,7 +439,32 @@ export interface TransportRouteItem {
   monitorName: string | null;
   isActive: boolean;
   studentCount: number;
+  clubNames: string[];
+  handoverCounts: {
+    handedOver: number;
+    needsVerification: number;
+    alert: number;
+    pending: number;
+  };
   students: TransportRouteStudentItem[];
+}
+
+export interface AdminTransportStudentRow {
+  studentId: string;
+  mshs: string;
+  fullName: string;
+  className: string;
+  routeId: string;
+  routeCode: string;
+  routeName: string;
+  gatherTime: string;
+  departureTime: string;
+  clubs: TransportStudentClubInfo[];
+  handoverStatus: TransportHandoverStatus;
+  handoverNote: string | null;
+  notifiedTeacher: boolean;
+  notifiedAt: string | null;
+  needsAttention: boolean;
 }
 
 export interface ParentRecipientItem {

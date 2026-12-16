@@ -12,12 +12,16 @@ import {
   HomeroomStudentItem,
 } from '@scms/shared';
 import { RequestUser } from '../common/decorators/current-user.decorator';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ReportAbsenceDto } from './dto/report-absence.dto';
 
 @Injectable()
 export class HomeroomService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   private getVnDateString(date = new Date()): string {
     return new Date(date.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
@@ -388,7 +392,10 @@ export class HomeroomService {
     dto: ReportAbsenceDto,
   ): Promise<{ updated: true }> {
     const [session, student] = await Promise.all([
-      this.prisma.session.findUnique({ where: { id: dto.sessionId } }),
+      this.prisma.session.findUnique({
+        where: { id: dto.sessionId },
+        include: { club: { select: { name: true } } },
+      }),
       this.prisma.student.findUnique({ where: { id: dto.studentId } }),
     ]);
     if (!session) {
@@ -438,6 +445,18 @@ export class HomeroomService {
         teacherNote: serialized,
         markedById: user.id,
       },
+    });
+
+    const statusLabel =
+      dto.status === 'ABSENT_EXCUSED' ? 'Vắng có phép' : 'Vắng không phép';
+    const sessionDateStr = this.getVnDateString(session.sessionDate);
+    await this.notificationsService.notifyRoles({
+      senderId: user.id,
+      senderName: user.fullName,
+      senderRole: user.role as UserRole,
+      targetRoles: [UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN],
+      title: `Báo vắng trực tiếp: ${student.fullName} (${student.className})`,
+      message: `${user.fullName} đã báo ${statusLabel} cho học sinh ${student.fullName} (${student.mshs}) buổi ${session.club.name} ngày ${sessionDateStr}. Lý do: ${dto.reason.trim()}`,
     });
 
     return { updated: true };

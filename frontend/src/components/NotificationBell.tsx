@@ -359,10 +359,10 @@ export default function NotificationBell({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md overflow-hidden rounded-3xl border border-black/10 bg-white shadow-2xl"
+            className="w-full max-w-md overflow-hidden rounded-3xl border border-black/10 bg-white text-[#0B0D12] shadow-2xl dark:border-white/10 dark:bg-[#161B22] dark:text-white"
           >
-            <div className="flex items-center justify-between border-b border-black/10 px-6 py-4">
-              <h3 className="font-display text-lg font-bold text-[#0B0D12]">
+            <div className="flex items-center justify-between border-b border-black/10 px-6 py-4 dark:border-white/10">
+              <h3 className="font-display text-lg font-bold text-[#0B0D12] dark:text-white">
                 Gửi thông báo
               </h3>
               <button
@@ -378,7 +378,7 @@ export default function NotificationBell({
             <form onSubmit={handleSendNotification} className="space-y-4 p-6">
               <div>
                 <div className="mb-2 flex items-center justify-between">
-                  <label className="text-xs font-bold uppercase tracking-wider text-black/60">
+                  <label className="text-xs font-bold uppercase tracking-wider text-black/60 dark:text-white/60">
                     Người nhận
                   </label>
                   <button
@@ -409,7 +409,7 @@ export default function NotificationBell({
                         className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                           selected
                             ? 'border-[#F37021] bg-[#F37021] text-white'
-                            : 'border-black/15 bg-[#FAF9F7] text-[#0B0D12] hover:border-black/30'
+                            : 'border-black/15 bg-[#FAF9F7] text-[#0B0D12] hover:border-black/30 dark:border-white/15 dark:bg-[#0E1117] dark:text-white dark:hover:border-white/30'
                         }`}
                       >
                         {opt.label}
@@ -420,7 +420,7 @@ export default function NotificationBell({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-black/60">
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-black/60 dark:text-white/60">
                   Tiêu đề
                 </label>
                 <input
@@ -431,12 +431,12 @@ export default function NotificationBell({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Nhập tiêu đề thông báo..."
-                  className="w-full rounded-xl border border-black/15 bg-white px-3.5 py-2 text-sm outline-none focus:border-[#F37021]"
+                  className="w-full rounded-xl border border-black/15 bg-[#FAF9F7] px-3.5 py-2 text-sm text-[#0B0D12] placeholder:text-black/40 outline-none focus:border-[#F37021] dark:border-white/15 dark:bg-[#0E1117] dark:text-white dark:placeholder:text-white/35"
                 />
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-black/60">
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-black/60 dark:text-white/60">
                   Nội dung
                 </label>
                 <textarea
@@ -447,11 +447,11 @@ export default function NotificationBell({
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Nhập nội dung chi tiết..."
-                  className="w-full rounded-xl border border-black/15 bg-white px-3.5 py-2 text-sm outline-none focus:border-[#F37021]"
+                  className="w-full rounded-xl border border-black/15 bg-[#FAF9F7] px-3.5 py-2 text-sm text-[#0B0D12] placeholder:text-black/40 outline-none focus:border-[#F37021] dark:border-white/15 dark:bg-[#0E1117] dark:text-white dark:placeholder:text-white/35"
                 />
               </div>
 
-              <div className="flex justify-end border-t border-black/10 pt-4">
+              <div className="flex justify-end border-t border-black/10 pt-4 dark:border-white/10">
                 <button
                   type="submit"
                   disabled={sending}

@@ -5,6 +5,8 @@ import {
 } from '@nestjs/common';
 import { Club, Session, UserRole } from '@prisma/client';
 import {
+  AbsenceWarningRow,
+  AbsenceWarningSeverity,
   AttendanceStatusType,
   AttendanceUnlockRequestItem,
   ClubAdminDashboardStats,
@@ -562,7 +564,7 @@ export class ScheduleService {
     ).length;
 
     // Build actionable task list sorted by dueDate descending
-    const [unlockLogs, openAlerts, makeupSessions, pendingMedia] =
+    const [unlockLogs, openAlerts, makeupSessions, pendingMedia, pendingMakeupRaw] =
       await Promise.all([
         this.prisma.auditLog.findMany({
           where: {
@@ -594,6 +596,31 @@ export class ScheduleService {
           include: { club: { select: { name: true } } },
           orderBy: { createdAt: 'desc' },
           take: 15,
+        }),
+        this.prisma.session.findMany({
+          where: {
+            OR: [
+              { type: 'REGULAR', status: 'CANCELLED' },
+              { type: 'MAKEUP', status: 'SCHEDULED', sessionDate: { gte: new Date() } },
+            ],
+          },
+          include: {
+            club: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                location: true,
+                teachers: {
+                  include: { teacher: { select: { fullName: true } } },
+                  orderBy: [{ isLead: 'desc' }, { createdAt: 'asc' }],
+                  take: 1,
+                },
+              },
+            },
+          },
+          orderBy: { sessionDate: 'desc' },
+          take: 20,
         }),
       ]);
 
@@ -666,6 +693,22 @@ export class ScheduleService {
         name: c.name,
         studentCount: c._count.enrollments,
         sessionCount: c._count.sessions,
+      })),
+      pendingMakeupSessions: pendingMakeupRaw.map((s) => ({
+        id: s.id,
+        clubId: s.club.id,
+        clubCode: s.club.code,
+        clubName: s.club.name,
+        date: s.sessionDate.toISOString().split('T')[0],
+        startTime: s.startTime,
+        endTime: s.endTime,
+        location: s.club.location || 'Phòng học CLB',
+        teacherName: s.club.teachers[0]?.teacher?.fullName ?? null,
+        reason:
+          s.notes ||
+          (s.status === 'CANCELLED'
+            ? 'Buổi học bị hủy / nghỉ học (chưa xếp học bù)'
+            : s.topic || 'Buổi học bù đã lên lịch'),
       })),
       tasks,
     };
@@ -1130,6 +1173,295 @@ export class ScheduleService {
         absentUnexcusedCount,
       },
     };
+  }
+
+  async getAbsenceEarlyWarnings(options?: {
+    severity?: string;
+    status?: string;
+    clubId?: string;
+    search?: string;
+    page?: number;
+    pageSize?: number;
+  }): Promise<{
+    summary: {
+      total: number;
+      criticalCount: number;
+      warningCount: number;
+      openCount: number;
+    };
+    clubs: { id: string; code: string; name: string }[];
+    rows: AbsenceWarningRow[];
+    pagination: {
+      page: number;
+      pageSize: number;
+      total: number;
+      totalPages: number;
+    };
+  }> {
+    const [enrollments, records, alerts, clubs] = await Promise.all([
+      this.prisma.clubEnrollment.findMany({
+        where: { isActive: true, club: { isActive: true }, student: { isActive: true } },
+        include: {
+          student: {
+            select: {
+              id: true,
+              mshs: true,
+              fullName: true,
+              className: true,
+              parentName: true,
+              parentPhone: true,
+              parentEmail: true,
+            },
+          },
+          club: {
+            select: {
+              id: true,
+              code: true,
+              name: true,
+            },
+          },
+        },
+      }),
+      this.prisma.attendanceRecord.findMany({
+        where: {
+          session: { status: { not: 'CANCELLED' } },
+        },
+        include: {
+          session: {
+            select: {
+              clubId: true,
+              sessionDate: true,
+              startTime: true,
+            },
+          },
+        },
+        orderBy: [
+          { session: { sessionDate: 'asc' } },
+          { session: { startTime: 'asc' } },
+        ],
+      }),
+      this.prisma.absenceAlert.findMany({
+        orderBy: { updatedAt: 'desc' },
+      }),
+      this.prisma.club.findMany({
+        where: { isActive: true },
+        orderBy: { name: 'asc' },
+        select: { id: true, code: true, name: true },
+      }),
+    ]);
+
+    // Group attendance records by studentId:clubId
+    const recordMap = new Map<string, typeof records>();
+    for (const r of records) {
+      const key = `${r.studentId}:${r.session.clubId}`;
+      const list = recordMap.get(key) || [];
+      list.push(r);
+      recordMap.set(key, list);
+    }
+
+    // Latest alert per studentId:clubId (or studentId fallback)
+    const alertMap = new Map<string, (typeof alerts)[number]>();
+    for (const a of alerts) {
+      const key = `${a.studentId}:${a.clubId || ''}`;
+      if (!alertMap.has(key)) {
+        alertMap.set(key, a);
+      }
+    }
+
+    const allRows: AbsenceWarningRow[] = [];
+    let criticalCount = 0;
+    let warningCount = 0;
+    let openCount = 0;
+
+    for (const enr of enrollments) {
+      const key = `${enr.studentId}:${enr.clubId}`;
+      const stuRecords = recordMap.get(key) || [];
+      const savedAlert =
+        alertMap.get(key) || alertMap.get(`${enr.studentId}:`);
+
+      let excusedCount = 0;
+      let unexcusedCount = 0;
+      for (const r of stuRecords) {
+        if (r.status === 'ABSENT_EXCUSED') excusedCount += 1;
+        else if (r.status === 'ABSENT_UNEXCUSED') unexcusedCount += 1;
+      }
+
+      let consecutiveAbsences = 0;
+      for (let i = stuRecords.length - 1; i >= 0; i--) {
+        if (
+          stuRecords[i].status === 'ABSENT_EXCUSED' ||
+          stuRecords[i].status === 'ABSENT_UNEXCUSED'
+        ) {
+          consecutiveAbsences += 1;
+        } else {
+          break;
+        }
+      }
+
+      const totalAbsences = excusedCount + unexcusedCount;
+      if (totalAbsences < 2 && !savedAlert) {
+        continue;
+      }
+
+      let severity: AbsenceWarningSeverity = 'WATCH';
+      if (totalAbsences >= 4 || consecutiveAbsences >= 3) {
+        severity = 'CRITICAL';
+      } else if (totalAbsences >= 3 || consecutiveAbsences >= 2) {
+        severity = 'WARNING';
+      }
+
+      const status = (savedAlert?.status || 'OPEN') as
+        | 'OPEN'
+        | 'ACKNOWLEDGED'
+        | 'RESOLVED';
+
+      if (severity === 'CRITICAL') criticalCount += 1;
+      else if (severity === 'WARNING') warningCount += 1;
+      if (status === 'OPEN') openCount += 1;
+
+      allRows.push({
+        alertId: savedAlert?.id ?? null,
+        studentId: enr.student.id,
+        mshs: enr.student.mshs,
+        fullName: enr.student.fullName,
+        className: enr.student.className,
+        parentName: enr.student.parentName,
+        parentPhone: enr.student.parentPhone,
+        parentEmail: enr.student.parentEmail,
+        clubId: enr.club.id,
+        clubCode: enr.club.code,
+        clubName: enr.club.name,
+        validSessionsCount: stuRecords.length,
+        excusedCount,
+        unexcusedCount,
+        consecutiveAbsences,
+        totalAbsences,
+        severity,
+        status,
+        resolvedNote: savedAlert?.resolvedNote ?? null,
+      });
+    }
+
+    const severityRank: Record<AbsenceWarningSeverity, number> = {
+      CRITICAL: 0,
+      WARNING: 1,
+      WATCH: 2,
+    };
+    allRows.sort((a, b) => {
+      if (severityRank[a.severity] !== severityRank[b.severity]) {
+        return severityRank[a.severity] - severityRank[b.severity];
+      }
+      if (b.totalAbsences !== a.totalAbsences) {
+        return b.totalAbsences - a.totalAbsences;
+      }
+      if (b.unexcusedCount !== a.unexcusedCount) {
+        return b.unexcusedCount - a.unexcusedCount;
+      }
+      return a.fullName.localeCompare(b.fullName, 'vi');
+    });
+
+    const sevFilter = options?.severity?.trim().toUpperCase();
+    const statusFilter = options?.status?.trim().toUpperCase();
+    const clubFilter = options?.clubId?.trim();
+    const searchQuery = options?.search?.trim().toLowerCase() || '';
+
+    const filtered = allRows.filter((row) => {
+      if (sevFilter && sevFilter !== 'ALL' && row.severity !== sevFilter) {
+        return false;
+      }
+      if (statusFilter && statusFilter !== 'ALL' && row.status !== statusFilter) {
+        return false;
+      }
+      if (clubFilter && clubFilter !== 'ALL' && row.clubId !== clubFilter) {
+        return false;
+      }
+      if (searchQuery) {
+        const hit =
+          row.fullName.toLowerCase().includes(searchQuery) ||
+          row.mshs.toLowerCase().includes(searchQuery) ||
+          row.className.toLowerCase().includes(searchQuery) ||
+          row.clubName.toLowerCase().includes(searchQuery) ||
+          (row.parentName || '').toLowerCase().includes(searchQuery) ||
+          (row.parentPhone || '').toLowerCase().includes(searchQuery);
+        if (!hit) return false;
+      }
+      return true;
+    });
+
+    const pageSize = Math.min(Math.max(Number(options?.pageSize) || 10, 1), 100);
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(Math.max(Number(options?.page) || 1, 1), totalPages);
+    const startIndex = (page - 1) * pageSize;
+
+    return {
+      summary: {
+        total: allRows.length,
+        criticalCount,
+        warningCount,
+        openCount,
+      },
+      clubs,
+      rows: filtered.slice(startIndex, startIndex + pageSize),
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages,
+      },
+    };
+  }
+
+  async resolveAbsenceWarning(body: {
+    alertId?: string | null;
+    studentId: string;
+    clubId: string;
+    status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
+    resolvedNote?: string;
+    severity?: AbsenceWarningSeverity;
+    consecutiveAbsences?: number;
+    totalUnexcused?: number;
+  }): Promise<{ saved: true; alertId: string }> {
+    const dbSeverity = body.severity === 'CRITICAL' ? 'CRITICAL' : 'WARNING';
+    if (body.alertId) {
+      const updated = await this.prisma.absenceAlert.update({
+        where: { id: body.alertId },
+        data: {
+          status: body.status,
+          resolvedNote: body.resolvedNote?.trim() || null,
+        },
+      });
+      return { saved: true, alertId: updated.id };
+    }
+
+    const existing = await this.prisma.absenceAlert.findFirst({
+      where: { studentId: body.studentId, clubId: body.clubId },
+    });
+
+    if (existing) {
+      const updated = await this.prisma.absenceAlert.update({
+        where: { id: existing.id },
+        data: {
+          status: body.status,
+          resolvedNote: body.resolvedNote?.trim() || null,
+        },
+      });
+      return { saved: true, alertId: updated.id };
+    }
+
+    const created = await this.prisma.absenceAlert.create({
+      data: {
+        studentId: body.studentId,
+        clubId: body.clubId,
+        reason: 'Cảnh báo sớm vắng học tự động',
+        consecutiveAbsences: body.consecutiveAbsences ?? 0,
+        totalUnexcused: body.totalUnexcused ?? 0,
+        severity: dbSeverity,
+        status: body.status,
+        resolvedNote: body.resolvedNote?.trim() || null,
+      },
+    });
+    return { saved: true, alertId: created.id };
   }
 }
 
