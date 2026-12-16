@@ -183,22 +183,23 @@ export default function AbsenceAlertsPage() {
   };
 
   return (
-    <DashboardShell hideHeader>
-      {(user) => {
-        const canAccess =
-          user.role === UserRole.SUPER_ADMIN ||
-          user.role === UserRole.CLUB_ADMIN ||
-          user.role === UserRole.HOMEROOM_TEACHER;
-        if (!canAccess) {
+    <>
+      {contextHolder}
+      <DashboardShell hideHeader>
+        {(user) => {
+          const canAccess =
+            user.role === UserRole.SUPER_ADMIN ||
+            user.role === UserRole.CLUB_ADMIN ||
+            user.role === UserRole.HOMEROOM_TEACHER;
+          if (!canAccess) {
+            return (
+              <div className="mx-auto max-w-2xl rounded-2xl border border-black/10 bg-white p-10 text-center text-sm text-black/60 dark:border-white/10 dark:bg-[#161B22] dark:text-white/60">
+                Bạn không có quyền truy cập trang Theo dõi vắng học &amp; Cảnh báo sớm.
+              </div>
+            );
+          }
           return (
-            <div className="mx-auto max-w-2xl rounded-2xl border border-black/10 bg-white p-10 text-center text-sm text-black/60 dark:border-white/10 dark:bg-[#161B22] dark:text-white/60">
-              Bạn không có quyền truy cập trang Theo dõi vắng học &amp; Cảnh báo sớm.
-            </div>
-          );
-        }
-        return (
-          <div className="mx-auto max-w-6xl space-y-6 pt-2">
-        {contextHolder}
+            <div className="mx-auto max-w-6xl space-y-6 pt-2">
 
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -583,6 +584,7 @@ export default function AbsenceAlertsPage() {
           </div>
         );
       }}
-    </DashboardShell>
+      </DashboardShell>
+    </>
   );
 }
