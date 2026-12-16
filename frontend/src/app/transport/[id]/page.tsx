@@ -10,16 +10,13 @@ import {
 import {
   AlertTriangle,
   Bus,
-  Check,
   CheckCircle2,
   Phone,
   ShieldAlert,
   UserCheck,
   Users,
-  X,
 } from 'lucide-react';
 import AppDatePicker from '@/components/AppDatePicker';
-import AppSelect from '@/components/AppSelect';
 import BackButton from '@/components/BackButton';
 import DashboardShell from '@/components/DashboardShell';
 import ExpandableSearch from '@/components/ExpandableSearch';
@@ -30,30 +27,31 @@ function getTodayVnDate(): string {
   return new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 }
 
-const HANDOVER_META: Record<
-  TransportHandoverStatus,
-  { label: string; badgeClass: string }
-> = {
-  PENDING: {
-    label: 'Chưa bàn giao',
-    badgeClass:
-      'bg-neutral-500/12 text-neutral-700 dark:bg-white/10 dark:text-white/75',
-  },
-  HANDED_OVER: {
+const STATUS_BUTTONS: {
+  value: TransportHandoverStatus;
+  label: string;
+  activeClass: string;
+  icon: React.ReactNode;
+}[] = [
+  {
+    value: 'HANDED_OVER',
     label: 'Đã bàn giao',
-    badgeClass:
-      'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
+    activeClass: 'bg-emerald-600 text-white shadow-2xs',
+    icon: <CheckCircle2 className="h-3.5 w-3.5" />,
   },
-  NEEDS_VERIFICATION: {
+  {
+    value: 'NEEDS_VERIFICATION',
     label: 'Cần xác minh',
-    badgeClass:
-      'bg-amber-500/15 text-amber-700 dark:text-amber-400',
+    activeClass: 'bg-amber-500 text-white shadow-2xs',
+    icon: <ShieldAlert className="h-3.5 w-3.5" />,
   },
-  ALERT: {
+  {
+    value: 'ALERT',
     label: 'Cảnh báo',
-    badgeClass: 'bg-red-500/15 text-red-600 dark:text-red-400',
+    activeClass: 'bg-red-600 text-white shadow-2xs',
+    icon: <AlertTriangle className="h-3.5 w-3.5" />,
   },
-};
+];
 
 export default function TransportRouteDetailPage() {
   const params = useParams<{ id: string }>();
@@ -66,14 +64,11 @@ export default function TransportRouteDetailPage() {
   const [route, setRoute] = useState<TransportRouteItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [statusDrafts, setStatusDrafts] = useState<
+    Record<string, TransportHandoverStatus>
+  >({});
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [savingStudentId, setSavingStudentId] = useState<string | null>(null);
-
-  // Bulk status modal for Cần xác minh / Cảnh báo
-  const [bulkModalStatus, setBulkModalStatus] =
-    useState<TransportHandoverStatus | null>(null);
-  const [bulkNote, setBulkNote] = useState('');
-  const [updatingBulk, setUpdatingBulk] = useState(false);
 
   const [notifyApi, contextHolder] = useNotify();
 
@@ -93,11 +88,14 @@ export default function TransportRouteDetailPage() {
         route: TransportRouteItem;
       };
       setRoute(data.route);
-      const drafts: Record<string, string> = {};
+      const nextStatuses: Record<string, TransportHandoverStatus> = {};
+      const nextNotes: Record<string, string> = {};
       for (const s of data.route.students) {
-        drafts[s.id] = s.handoverNote || '';
+        nextStatuses[s.id] = s.handoverStatus;
+        nextNotes[s.id] = s.handoverNote || '';
       }
-      setNoteDrafts(drafts);
+      setStatusDrafts(nextStatuses);
+      setNoteDrafts(nextNotes);
     } catch (err) {
       notifyApi.error({
         title: 'Lỗi tải tuyến xe',
@@ -127,49 +125,28 @@ export default function TransportRouteDetailPage() {
     );
   }, [route, search]);
 
-  const applyBulkStatus = async (
-    status: TransportHandoverStatus,
-    note?: string,
-  ) => {
-    if (!route) return;
-    setUpdatingBulk(true);
-    try {
-      const res = await fetchWithAuth(
-        `/notifications/transport/routes/${route.id}/handover-bulk`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ date, status, note }),
-        },
-      );
-      if (!res.ok) {
-        const err = (await res.json().catch(() => ({}))) as { message?: string };
-        throw new Error(err.message || 'Không thể cập nhật trạng thái tuyến.');
-      }
-      notifyApi.success({
-        title: `Đã cập nhật: ${HANDOVER_META[status].label}`,
-        description: `Đã áp dụng cho ${route.studentCount} học sinh trên ${route.name}.`,
-        placement: 'topRight',
-      });
-      setBulkModalStatus(null);
-      setBulkNote('');
-      await loadDetail();
-    } catch (err) {
-      notifyApi.error({
-        title: 'Cập nhật thất bại',
-        description: err instanceof Error ? err.message : 'Vui lòng thử lại.',
-        placement: 'topRight',
-      });
-    } finally {
-      setUpdatingBulk(false);
+  const handoverSummary = useMemo(() => {
+    if (!route) {
+      return { handedOver: 0, needsVerification: 0, alert: 0, pending: 0 };
     }
-  };
+    let handedOver = 0;
+    let needsVerification = 0;
+    let alert = 0;
+    let pending = 0;
+    for (const s of route.students) {
+      const st = statusDrafts[s.id] ?? s.handoverStatus;
+      if (st === 'HANDED_OVER') handedOver += 1;
+      else if (st === 'NEEDS_VERIFICATION') needsVerification += 1;
+      else if (st === 'ALERT') alert += 1;
+      else pending += 1;
+    }
+    return { handedOver, needsVerification, alert, pending };
+  }, [route, statusDrafts]);
 
-  const updateSingleStudent = async (
-    student: TransportRouteStudentItem,
-    status: TransportHandoverStatus,
-    note: string,
-  ) => {
+  const saveStudentHandover = async (student: TransportRouteStudentItem) => {
+    const status = statusDrafts[student.id] ?? student.handoverStatus;
+    const note = noteDrafts[student.id] ?? '';
+
     setSavingStudentId(student.id);
     try {
       const res = await fetchWithAuth(
@@ -201,8 +178,8 @@ export default function TransportRouteDetailPage() {
           : prev,
       );
       notifyApi.success({
-        title: 'Đã lưu trạng thái',
-        description: `${student.fullName} — ${HANDOVER_META[status].label}`,
+        title: 'Đã lưu thông tin',
+        description: `Đã cập nhật và gửi thông báo trạng thái cho ${student.fullName}.`,
         placement: 'topRight',
       });
     } catch (err) {
@@ -243,7 +220,7 @@ export default function TransportRouteDetailPage() {
 
           {loading ? (
             <div className="animate-pulse space-y-4">
-              <div className="h-44 rounded-2xl border border-black/10 bg-white dark:border-white/10 dark:bg-[#161B22]" />
+              <div className="h-36 rounded-2xl border border-black/10 bg-white dark:border-white/10 dark:bg-[#161B22]" />
               <div className="h-80 rounded-2xl border border-black/10 bg-white dark:border-white/10 dark:bg-[#161B22]" />
             </div>
           ) : !route ? (
@@ -252,17 +229,18 @@ export default function TransportRouteDetailPage() {
             </div>
           ) : (
             <>
-              {/* Route Header Card with 3 Action Buttons */}
+              {/* Route Header Card */}
               <div className="rounded-2xl border border-black/10 bg-white p-6 dark:border-white/10 dark:bg-[#161B22]">
-                <div className="flex flex-col gap-5">
+                <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#F37021]/12 px-2.5 py-1 font-mono text-xs font-bold text-[#F37021]">
                         <Bus className="h-3.5 w-3.5" />
                         {route.code}
                       </span>
-                      <span className="text-xs font-semibold text-black/55 dark:text-white/55">
-                        Tập trung 16:40 • Xe chạy 16:50
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-black/60 dark:text-white/60">
+                        <Users className="h-3.5 w-3.5 text-[#F37021]" />
+                        {route.studentCount} học sinh đăng ký
                       </span>
                     </div>
 
@@ -284,55 +262,25 @@ export default function TransportRouteDetailPage() {
                       {route.monitorName && (
                         <span>Giám sát: {route.monitorName}</span>
                       )}
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B0D12] dark:text-white">
-                        <Users className="h-3.5 w-3.5 text-[#F37021]" />
-                        {route.studentCount} học sinh đăng ký
-                      </span>
                     </div>
                   </div>
 
-                  {/* 3 Action Buttons: Đã bàn giao - Cần xác minh - Cảnh báo */}
-                  <div className="flex flex-wrap items-center gap-2.5 border-t border-black/8 pt-4 dark:border-white/10">
-                    <button
-                      type="button"
-                      disabled={updatingBulk}
-                      onClick={() => applyBulkStatus('HANDED_OVER')}
-                      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-60"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>Đã bàn giao</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={updatingBulk}
-                      onClick={() => {
-                        setBulkNote('');
-                        setBulkModalStatus('NEEDS_VERIFICATION');
-                      }}
-                      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-amber-500 px-4 text-xs font-bold text-white transition hover:bg-amber-600 disabled:opacity-60"
-                    >
-                      <ShieldAlert className="h-3.5 w-3.5" />
-                      <span>Cần xác minh</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={updatingBulk}
-                      onClick={() => {
-                        setBulkNote('');
-                        setBulkModalStatus('ALERT');
-                      }}
-                      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-red-600 px-4 text-xs font-bold text-white transition hover:bg-red-700 disabled:opacity-60"
-                    >
-                      <AlertTriangle className="h-3.5 w-3.5" />
-                      <span>Cảnh báo</span>
-                    </button>
+                  {/* Inside route detail: show handover counts */}
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                    <span className="rounded-full bg-emerald-500/12 px-3 py-1 text-emerald-700 dark:text-emerald-400">
+                      Đã bàn giao: <strong className="tabular-nums">{handoverSummary.handedOver}</strong>
+                    </span>
+                    <span className="rounded-full bg-amber-500/12 px-3 py-1 text-amber-700 dark:text-amber-400">
+                      Cần xác minh: <strong className="tabular-nums">{handoverSummary.needsVerification}</strong>
+                    </span>
+                    <span className="rounded-full bg-red-500/12 px-3 py-1 text-red-600 dark:text-red-400">
+                      Cảnh báo: <strong className="tabular-nums">{handoverSummary.alert}</strong>
+                    </span>
                   </div>
                 </div>
               </div>
 
-              {/* Student Table with Trạng thái & Ghi chú */}
+              {/* Student Table with Icon Status Buttons & Lưu Button */}
               <div className="overflow-hidden rounded-2xl border border-black/10 bg-white dark:border-white/10 dark:bg-[#161B22]">
                 {filteredStudents.length === 0 ? (
                   <div className="p-10 text-center text-sm text-black/55 dark:text-white/55">
@@ -354,8 +302,9 @@ export default function TransportRouteDetailPage() {
                       </thead>
                       <tbody className="divide-y divide-black/5 dark:divide-white/10">
                         {filteredStudents.map((st) => {
-                          const meta = HANDOVER_META[st.handoverStatus];
-                          const draft = noteDrafts[st.id] ?? '';
+                          const currentStatus =
+                            statusDrafts[st.id] ?? st.handoverStatus;
+                          const draftNote = noteDrafts[st.id] ?? '';
                           const isSaving = savingStudentId === st.id;
 
                           return (
@@ -392,28 +341,35 @@ export default function TransportRouteDetailPage() {
                               </td>
                               <td className="px-4 py-3.5">
                                 <div className="space-y-1.5">
-                                  <AppSelect
-                                    size="sm"
-                                    value={st.handoverStatus}
-                                    disabled={isSaving}
-                                    onChange={(val) =>
-                                      updateSingleStudent(
-                                        st,
-                                        val as TransportHandoverStatus,
-                                        draft,
-                                      )
-                                    }
-                                    options={[
-                                      { value: 'PENDING', label: 'Chưa bàn giao' },
-                                      { value: 'HANDED_OVER', label: 'Đã bàn giao' },
-                                      {
-                                        value: 'NEEDS_VERIFICATION',
-                                        label: 'Cần xác minh',
-                                      },
-                                      { value: 'ALERT', label: 'Cảnh báo' },
-                                    ]}
-                                    className="min-w-[140px]"
-                                  />
+                                  <div className="inline-flex items-center gap-1 rounded-xl border border-black/10 bg-[#FAF9F7] p-1 dark:border-white/10 dark:bg-[#0E1117]">
+                                    {STATUS_BUTTONS.map((opt) => {
+                                      const active =
+                                        currentStatus === opt.value;
+                                      return (
+                                        <button
+                                          key={opt.value}
+                                          type="button"
+                                          disabled={isSaving}
+                                          onClick={() =>
+                                            setStatusDrafts((prev) => ({
+                                              ...prev,
+                                              [st.id]: opt.value,
+                                            }))
+                                          }
+                                          title={opt.label}
+                                          aria-label={opt.label}
+                                          className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition disabled:cursor-not-allowed ${
+                                            active
+                                              ? opt.activeClass
+                                              : 'text-black/45 hover:bg-black/5 hover:text-black dark:text-white/45 dark:hover:bg-white/10 dark:hover:text-white'
+                                          }`}
+                                        >
+                                          {opt.icon}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+
                                   <div className="text-[11px]">
                                     {st.needsAttention ? (
                                       <span className="font-semibold text-amber-600 dark:text-amber-400">
@@ -422,17 +378,17 @@ export default function TransportRouteDetailPage() {
                                       </span>
                                     ) : (
                                       <span className="text-black/45 dark:text-white/45">
-                                        {meta.label} • Không có lưu ý
+                                        Không có lưu ý
                                       </span>
                                     )}
                                   </div>
                                 </div>
                               </td>
-                              <td className="min-w-[200px] px-4 py-3.5">
-                                <div className="flex items-center gap-1.5">
+                              <td className="min-w-[230px] px-4 py-3.5">
+                                <div className="flex items-center gap-2">
                                   <input
                                     type="text"
-                                    value={draft}
+                                    value={draftNote}
                                     onChange={(e) =>
                                       setNoteDrafts((prev) => ({
                                         ...prev,
@@ -442,11 +398,7 @@ export default function TransportRouteDetailPage() {
                                     onKeyDown={(e) => {
                                       if (e.key === 'Enter') {
                                         e.preventDefault();
-                                        updateSingleStudent(
-                                          st,
-                                          st.handoverStatus,
-                                          draft,
-                                        );
+                                        saveStudentHandover(st);
                                       }
                                     }}
                                     placeholder="Nhập ghi chú..."
@@ -455,18 +407,10 @@ export default function TransportRouteDetailPage() {
                                   <button
                                     type="button"
                                     disabled={isSaving}
-                                    onClick={() =>
-                                      updateSingleStudent(
-                                        st,
-                                        st.handoverStatus,
-                                        draft,
-                                      )
-                                    }
-                                    title="Lưu ghi chú"
-                                    aria-label="Lưu ghi chú"
-                                    className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[#0B0D12] text-white transition hover:bg-[#F37021] disabled:opacity-50 dark:bg-[#F37021]"
+                                    onClick={() => saveStudentHandover(st)}
+                                    className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[#0B0D12] px-3 text-xs font-bold text-white transition hover:bg-[#F37021] disabled:opacity-50 dark:bg-[#F37021] dark:hover:bg-[#d95f18]"
                                   >
-                                    <Check className="h-3.5 w-3.5" />
+                                    {isSaving ? 'Đang lưu...' : 'Lưu'}
                                   </button>
                                 </div>
                               </td>
@@ -479,74 +423,6 @@ export default function TransportRouteDetailPage() {
                 )}
               </div>
             </>
-          )}
-
-          {/* Optional Note Modal for Cần xác minh / Cảnh báo */}
-          {bulkModalStatus && route && (
-            <div
-              onClick={() => !updatingBulk && setBulkModalStatus(null)}
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
-            >
-              <div
-                onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-md overflow-hidden rounded-3xl border border-black/10 bg-white shadow-2xl dark:border-white/10 dark:bg-[#161B22]"
-              >
-                <div className="flex items-center justify-between border-b border-black/10 px-6 py-4 dark:border-white/10">
-                  <h3 className="font-display text-lg font-bold text-[#0B0D12] dark:text-white">
-                    {HANDOVER_META[bulkModalStatus].label} • {route.code}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setBulkModalStatus(null)}
-                    className="cursor-pointer rounded-full bg-neutral-200 p-1.5 text-[#0B0D12] hover:bg-neutral-300 dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    applyBulkStatus(bulkModalStatus, bulkNote);
-                  }}
-                  className="space-y-4 p-6"
-                >
-                  <div>
-                    <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-black/60 dark:text-white/60">
-                      Ghi chú (gửi kèm thông báo)
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={bulkNote}
-                      onChange={(e) => setBulkNote(e.target.value)}
-                      placeholder="Ví dụ: Đang kiểm tra lại danh sách 1 học sinh xuống trễ..."
-                      className="w-full rounded-xl border border-black/15 bg-white px-3.5 py-2.5 text-sm text-[#0B0D12] outline-none focus:border-[#F37021] dark:border-white/15 dark:bg-[#0E1117] dark:text-white"
-                    />
-                  </div>
-
-                  <div className="flex justify-end gap-2 border-t border-black/10 pt-4 dark:border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => setBulkModalStatus(null)}
-                      className="cursor-pointer rounded-xl border border-black/15 px-4 py-2 text-xs font-semibold text-black/70 hover:bg-black/5 dark:border-white/15 dark:text-white/75"
-                    >
-                      Hủy
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={updatingBulk}
-                      className={`cursor-pointer rounded-xl px-5 py-2 text-xs font-bold text-white transition disabled:opacity-60 ${
-                        bulkModalStatus === 'ALERT'
-                          ? 'bg-red-600 hover:bg-red-700'
-                          : 'bg-amber-500 hover:bg-amber-600'
-                      }`}
-                    >
-                      {updatingBulk ? 'Đang cập nhật...' : 'Xác nhận'}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
           )}
         </div>
       )}

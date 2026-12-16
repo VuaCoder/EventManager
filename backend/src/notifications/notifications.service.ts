@@ -600,10 +600,13 @@ export class NotificationsService {
     const date = this.normalizeDate(payload.date);
     const student = await this.prisma.student.findUnique({
       where: { id: studentId },
+      include: { defaultRoute: { select: { code: true, name: true } } },
     });
     if (!student) {
       throw new NotFoundException('Không tìm thấy học sinh.');
     }
+
+    const noteText = payload.note?.trim() || null;
 
     await this.prisma.auditLog.create({
       data: {
@@ -613,11 +616,29 @@ export class NotificationsService {
         entityId: `${date}:${studentId}`,
         metadata: {
           status: payload.status,
-          note: payload.note?.trim() || null,
+          note: noteText,
           updatedBy: actor.fullName,
         } as Prisma.InputJsonValue,
       },
     });
+
+    if (payload.status !== 'PENDING') {
+      const statusLabel =
+        payload.status === 'HANDED_OVER'
+          ? 'Đã bàn giao'
+          : payload.status === 'NEEDS_VERIFICATION'
+            ? 'Cần xác minh'
+            : 'Cảnh báo';
+      const routeCode = student.defaultRoute?.code || 'Xe tuyến';
+      await this.notifyRoles({
+        senderId: actor.id,
+        senderName: actor.fullName,
+        senderRole: actor.role as UserRole,
+        targetRoles: [UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN],
+        title: `[${routeCode}] ${statusLabel}: ${student.fullName} (${student.className})`,
+        message: `${actor.fullName} cập nhật trạng thái "${statusLabel}" cho học sinh ${student.fullName} (${student.mshs})${noteText ? `. Ghi chú: ${noteText}` : '.'}`,
+      });
+    }
 
     return { updated: true };
   }

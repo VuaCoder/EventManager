@@ -21,7 +21,6 @@ import {
   RotateCcw,
   Search,
   Send,
-  Settings2,
   UserCheck,
   Users,
 } from 'lucide-react';
@@ -62,16 +61,12 @@ function TransportContent({ user }: { user: AuthUser }) {
   const isAdmin =
     user.role === UserRole.CLUB_ADMIN || user.role === UserRole.SUPER_ADMIN;
 
-  // Admin can toggle between Admin Overview (default) and Route Directory view
-  const [adminViewMode, setAdminViewMode] = useState<'overview' | 'routes'>(
-    'overview',
-  );
   const [date, setDate] = useState<string>(() => getTodayVnDate());
 
   // Teacher / Route Directory state
   const [routes, setRoutes] = useState<TransportRouteItem[]>([]);
   const [clubs, setClubs] = useState<{ id: string; code: string; name: string }[]>([]);
-  const [loadingRoutes, setLoadingRoutes] = useState(true);
+  const [loadingRoutes, setLoadingRoutes] = useState(!isAdmin);
   const [filterRouteId, setFilterRouteId] = useState('');
   const [filterClubName, setFilterClubName] = useState('');
   const [search, setSearch] = useState('');
@@ -79,12 +74,7 @@ function TransportContent({ user }: { user: AuthUser }) {
 
   // Admin Overview state
   const [overviewLoading, setOverviewLoading] = useState(isAdmin);
-  const [overviewSummary, setOverviewSummary] = useState({
-    totalStudents: 0,
-    notifiedCount: 0,
-    unnotifiedCount: 0,
-    attentionCount: 0,
-  });
+  const [overviewUnnotifiedCount, setOverviewUnnotifiedCount] = useState(0);
   const [overviewRoutes, setOverviewRoutes] = useState<
     { id: string; code: string; name: string }[]
   >([]);
@@ -97,6 +87,7 @@ function TransportContent({ user }: { user: AuthUser }) {
   const [notifyApi, contextHolder] = useNotify();
 
   const loadRoutes = useCallback(async () => {
+    if (isAdmin) return;
     setLoadingRoutes(true);
     try {
       const res = await fetchWithAuth(
@@ -122,7 +113,7 @@ function TransportContent({ user }: { user: AuthUser }) {
     } finally {
       setLoadingRoutes(false);
     }
-  }, [date, notifyApi]);
+  }, [isAdmin, date, notifyApi]);
 
   const loadAdminOverview = useCallback(async () => {
     if (!isAdmin) return;
@@ -139,15 +130,12 @@ function TransportContent({ user }: { user: AuthUser }) {
       }
       const data = (await res.json()) as {
         summary: {
-          totalStudents: number;
-          notifiedCount: number;
           unnotifiedCount: number;
-          attentionCount: number;
         };
         routes: { id: string; code: string; name: string }[];
         rows: AdminTransportStudentRow[];
       };
-      setOverviewSummary(data.summary);
+      setOverviewUnnotifiedCount(data.summary?.unnotifiedCount ?? 0);
       setOverviewRoutes(data.routes || []);
       setOverviewRows(data.rows || []);
     } catch (err) {
@@ -162,14 +150,12 @@ function TransportContent({ user }: { user: AuthUser }) {
   }, [isAdmin, date, notifyApi]);
 
   useEffect(() => {
-    loadRoutes();
-  }, [loadRoutes]);
-
-  useEffect(() => {
     if (isAdmin) {
       loadAdminOverview();
+    } else {
+      loadRoutes();
     }
-  }, [isAdmin, loadAdminOverview]);
+  }, [isAdmin, loadAdminOverview, loadRoutes]);
 
   const filteredRoutes = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -257,60 +243,31 @@ function TransportContent({ user }: { user: AuthUser }) {
   };
 
   // =========================================================================
-  // ADMIN CLB VIEW (Image 4 renovated)
+  // ADMIN CLB VIEW ONLY (No toggle button, no summary pill bar)
   // =========================================================================
-  if (isAdmin && adminViewMode === 'overview') {
+  if (isAdmin) {
     return (
       <div className="mx-auto max-w-6xl space-y-6 pt-2">
         {contextHolder}
 
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#0B0D12] dark:text-white sm:text-3xl">
-              Theo Dõi Học Sinh Xe Tuyến
-            </h1>
-            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
-              <span className="rounded-full border border-black/10 bg-white px-3 py-1 font-semibold text-[#0B0D12] dark:border-white/10 dark:bg-[#161B22] dark:text-white">
-                Tổng: <strong className="tabular-nums">{overviewSummary.totalStudents}</strong> HS xe tuyến
-              </span>
-              <span className="rounded-full bg-emerald-500/12 px-3 py-1 font-semibold text-emerald-700 dark:text-emerald-400">
-                Đã báo GV: <strong className="tabular-nums">{overviewSummary.notifiedCount}</strong>
-              </span>
-              <span className="rounded-full bg-amber-500/12 px-3 py-1 font-semibold text-amber-700 dark:text-amber-400">
-                Chưa báo: <strong className="tabular-nums">{overviewSummary.unnotifiedCount}</strong>
-              </span>
-              {overviewSummary.attentionCount > 0 && (
-                <span className="rounded-full bg-red-500/12 px-3 py-1 font-semibold text-red-600 dark:text-red-400">
-                  {overviewSummary.attentionCount} HS cần lưu ý giờ kết thúc CLB sau giờ xe chạy
-                </span>
-              )}
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#0B0D12] dark:text-white sm:text-4xl">
+            Quản Lý Xe Tuyến
+          </h1>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              disabled={notifyingBulk || overviewSummary.unnotifiedCount === 0}
-              onClick={() => handleNotifyTeachers()}
-              className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-[#F37021] px-4 text-xs font-bold text-white transition hover:bg-[#d95f18] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <Send className="h-3.5 w-3.5" />
-              <span>
-                {notifyingBulk
-                  ? 'Đang gửi...'
-                  : `Báo GV cho ra về (${overviewSummary.unnotifiedCount} HS chưa báo)`}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setAdminViewMode('routes')}
-              className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-black/15 bg-white px-4 text-xs font-semibold text-[#0B0D12] transition hover:border-[#F37021] hover:text-[#F37021] dark:border-white/15 dark:bg-[#161B22] dark:text-white"
-            >
-              <Settings2 className="h-3.5 w-3.5" />
-              <span>Quản lý xe tuyến</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={notifyingBulk || overviewUnnotifiedCount === 0}
+            onClick={() => handleNotifyTeachers()}
+            className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-[#F37021] px-4 text-xs font-bold text-white transition hover:bg-[#d95f18] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Send className="h-3.5 w-3.5" />
+            <span>
+              {notifyingBulk
+                ? 'Đang gửi...'
+                : `Báo GV cho ra về (${overviewUnnotifiedCount} HS chưa báo)`}
+            </span>
+          </button>
         </div>
 
         {/* Toolbar */}
@@ -371,7 +328,7 @@ function TransportContent({ user }: { user: AuthUser }) {
                   <tr className="border-b border-black/10 bg-[#FAF9F7] text-xs font-bold uppercase tracking-wider text-black/65 dark:border-white/10 dark:bg-[#0E1117] dark:text-white/65">
                     <th className="px-4 py-3.5">Học sinh / Lớp</th>
                     <th className="px-4 py-3.5">CLB tham gia &amp; Giờ tan</th>
-                    <th className="px-4 py-3.5">Tuyến xe &amp; Giờ chạy</th>
+                    <th className="px-4 py-3.5">Tuyến xe &amp; Địa điểm</th>
                     <th className="px-4 py-3.5">Trạng thái ra về</th>
                     <th className="px-4 py-3.5">Thông báo thầy cô</th>
                     <th className="px-4 py-3.5 text-right">Thao tác</th>
@@ -407,18 +364,17 @@ function TransportContent({ user }: { user: AuthUser }) {
                                   <div className="font-semibold text-[#0B0D12] dark:text-white">
                                     {c.clubName}{' '}
                                     <span className="font-normal text-black/55 dark:text-white/55">
-                                      (Tan {c.endTime}
-                                      {c.teacherName ? ` • ${c.teacherName}` : ''})
+                                      (Tan {c.endTime})
                                     </span>
                                   </div>
                                   {c.afterBusDeparture ? (
                                     <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600 dark:text-red-400">
                                       <AlertTriangle className="h-3 w-3" />
-                                      <span>Tan sau giờ xe chạy (16:50)</span>
+                                      <span>Tan sau giờ xe chạy</span>
                                     </div>
                                   ) : (
                                     <div className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                                      100% về xe tuyến ({row.departureTime})
+                                      Tan trước giờ xe chạy
                                     </div>
                                   )}
                                 </div>
@@ -428,11 +384,10 @@ function TransportContent({ user }: { user: AuthUser }) {
                         </td>
 
                         <td className="whitespace-nowrap px-4 py-3.5 text-xs">
-                          <div className="font-bold text-[#0B0D12] dark:text-white">
-                            {row.routeCode} • Tập trung {row.gatherTime} • Ra về{' '}
-                            {row.departureTime}
+                          <div className="font-mono font-bold text-[#F37021]">
+                            {row.routeCode}
                           </div>
-                          <div className="mt-0.5 text-[11px] text-black/55 dark:text-white/55">
+                          <div className="mt-0.5 font-semibold text-[#0B0D12] dark:text-white">
                             {row.routeName}
                           </div>
                         </td>
@@ -506,16 +461,34 @@ function TransportContent({ user }: { user: AuthUser }) {
           Xe Tuyến
         </h1>
 
-        {isAdmin && (
+        <div className="inline-flex items-center rounded-xl border border-black/10 bg-white p-1 dark:border-white/10 dark:bg-[#161B22]">
           <button
             type="button"
-            onClick={() => setAdminViewMode('overview')}
-            className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-black/15 bg-white px-4 text-xs font-semibold text-[#0B0D12] transition hover:border-[#F37021] hover:text-[#F37021] dark:border-white/15 dark:bg-[#161B22] dark:text-white"
+            onClick={() => setLayoutMode('grid')}
+            title="Hiển thị dạng lưới"
+            aria-label="Hiển thị dạng lưới"
+            className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition ${
+              layoutMode === 'grid'
+                ? 'bg-[#FAF9F7] text-[#F37021] shadow-2xs dark:bg-[#0E1117]'
+                : 'text-black/55 hover:text-[#0B0D12] dark:text-white/55 dark:hover:text-white'
+            }`}
           >
-            <Users className="h-3.5 w-3.5" />
-            <span>Theo dõi học sinh xe tuyến</span>
+            <LayoutGrid className="h-4 w-4" />
           </button>
-        )}
+          <button
+            type="button"
+            onClick={() => setLayoutMode('list')}
+            title="Hiển thị dạng danh sách"
+            aria-label="Hiển thị dạng danh sách"
+            className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition ${
+              layoutMode === 'list'
+                ? 'bg-[#FAF9F7] text-[#F37021] shadow-2xs dark:bg-[#0E1117]'
+                : 'text-black/55 hover:text-[#0B0D12] dark:text-white/55 dark:hover:text-white'
+            }`}
+          >
+            <LayoutList className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
@@ -618,42 +591,7 @@ function TransportContent({ user }: { user: AuthUser }) {
         </aside>
 
         {/* Right List / Grid Area */}
-        <section className="space-y-4 lg:col-span-8 xl:col-span-9">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/10 bg-white px-5 py-3.5 dark:border-white/10 dark:bg-[#161B22]">
-            <div className="text-xs font-semibold text-black/65 dark:text-white/65">
-              Hiển thị <strong className="text-[#0B0D12] dark:text-white">{filteredRoutes.length}</strong> chuyến xe
-            </div>
-
-            <div className="inline-flex items-center rounded-xl border border-black/10 bg-[#FAF9F7] p-1 dark:border-white/10 dark:bg-[#0E1117]">
-              <button
-                type="button"
-                onClick={() => setLayoutMode('grid')}
-                aria-label="Hiển thị dạng lưới"
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
-                  layoutMode === 'grid'
-                    ? 'bg-white text-[#F37021] shadow-2xs dark:bg-[#161B22]'
-                    : 'text-black/55 hover:text-[#0B0D12] dark:text-white/55 dark:hover:text-white'
-                }`}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-                <span>Lưới</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setLayoutMode('list')}
-                aria-label="Hiển thị dạng danh sách"
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
-                  layoutMode === 'list'
-                    ? 'bg-white text-[#F37021] shadow-2xs dark:bg-[#161B22]'
-                    : 'text-black/55 hover:text-[#0B0D12] dark:text-white/55 dark:hover:text-white'
-                }`}
-              >
-                <LayoutList className="h-3.5 w-3.5" />
-                <span>Danh sách</span>
-              </button>
-            </div>
-          </div>
-
+        <section className="lg:col-span-8 xl:col-span-9">
           {loadingRoutes ? (
             <div
               className={
@@ -692,15 +630,10 @@ function TransportContent({ user }: { user: AuthUser }) {
                   }`}
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#F37021]/10 px-2.5 py-1 font-mono text-xs font-bold text-[#F37021]">
-                        <Bus className="h-3.5 w-3.5" />
-                        {route.code}
-                      </span>
-                      <span className="rounded-full bg-black/[0.05] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#0B0D12] dark:bg-white/10 dark:text-white">
-                        {route.studentCount} HS
-                      </span>
-                    </div>
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#F37021]/10 px-2.5 py-1 font-mono text-xs font-bold text-[#F37021]">
+                      <Bus className="h-3.5 w-3.5" />
+                      {route.code}
+                    </span>
 
                     <h3 className="mt-3 font-display text-lg font-bold text-[#0B0D12] group-hover:text-[#F37021] dark:text-white">
                       {route.name}
@@ -723,27 +656,14 @@ function TransportContent({ user }: { user: AuthUser }) {
                   </div>
 
                   <div
-                    className={`flex items-center justify-between gap-2 border-t border-black/8 pt-3 dark:border-white/10 ${
-                      layoutMode === 'list'
-                        ? 'sm:border-t-0 sm:pt-0'
-                        : ''
+                    className={`flex items-center justify-between gap-3 border-t border-black/8 pt-3 dark:border-white/10 ${
+                      layoutMode === 'list' ? 'sm:border-t-0 sm:pt-0' : ''
                     }`}
                   >
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-                      <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-emerald-700 dark:text-emerald-400">
-                        {route.handoverCounts.handedOver} đã giao
-                      </span>
-                      {route.handoverCounts.needsVerification > 0 && (
-                        <span className="rounded-full bg-amber-500/12 px-2 py-0.5 text-amber-700 dark:text-amber-400">
-                          {route.handoverCounts.needsVerification} xác minh
-                        </span>
-                      )}
-                      {route.handoverCounts.alert > 0 && (
-                        <span className="rounded-full bg-red-500/12 px-2 py-0.5 text-red-600 dark:text-red-400">
-                          {route.handoverCounts.alert} cảnh báo
-                        </span>
-                      )}
-                    </div>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] px-3 py-1 font-mono text-xs font-bold tabular-nums text-[#0B0D12] dark:bg-white/10 dark:text-white">
+                      <Users className="h-3.5 w-3.5 text-[#F37021]" />
+                      {route.studentCount} học sinh
+                    </span>
 
                     <ArrowUpRight className="h-4 w-4 shrink-0 text-black/35 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#F37021] dark:text-white/35" />
                   </div>
