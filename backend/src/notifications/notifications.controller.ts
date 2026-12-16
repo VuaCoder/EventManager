@@ -136,8 +136,19 @@ export class NotificationsController {
   @Get('transport/admin-overview')
   @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN)
   @ApiOperation({ summary: 'Tổng quan theo dõi học sinh xe tuyến cho Chủ nhiệm CLB' })
-  async getAdminTransportOverview(@Query('date') date?: string) {
-    return this.notificationsService.getAdminTransportOverview(date);
+  async getAdminTransportOverview(
+    @Query('date') date?: string,
+    @Query('routeId') routeId?: string,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.notificationsService.getAdminTransportOverview(date, {
+      routeId,
+      search,
+      page: page ? Number(page) : undefined,
+      pageSize: pageSize ? Number(pageSize) : undefined,
+    });
   }
 
   @Post('transport/notify-teachers')

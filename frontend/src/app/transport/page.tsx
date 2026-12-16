@@ -14,6 +14,8 @@ import {
   ArrowUpRight,
   Bus,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   LayoutGrid,
   LayoutList,
@@ -81,6 +83,13 @@ function TransportContent({ user }: { user: AuthUser }) {
   const [overviewRows, setOverviewRows] = useState<AdminTransportStudentRow[]>([]);
   const [adminSearch, setAdminSearch] = useState('');
   const [adminRouteFilter, setAdminRouteFilter] = useState('');
+  const [adminPage, setAdminPage] = useState(1);
+  const [adminPagination, setAdminPagination] = useState({
+    page: 1,
+    pageSize: 10,
+    total: 0,
+    totalPages: 1,
+  });
   const [notifyingId, setNotifyingId] = useState<string | null>(null);
   const [notifyingBulk, setNotifyingBulk] = useState(false);
 
@@ -119,8 +128,16 @@ function TransportContent({ user }: { user: AuthUser }) {
     if (!isAdmin) return;
     setOverviewLoading(true);
     try {
+      const params = new URLSearchParams({
+        date,
+        page: String(adminPage),
+        pageSize: '10',
+      });
+      if (adminRouteFilter) params.set('routeId', adminRouteFilter);
+      if (adminSearch.trim()) params.set('search', adminSearch.trim());
+
       const res = await fetchWithAuth(
-        `/notifications/transport/admin-overview?date=${date}`,
+        `/notifications/transport/admin-overview?${params.toString()}`,
       );
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as { message?: string };
@@ -134,10 +151,19 @@ function TransportContent({ user }: { user: AuthUser }) {
         };
         routes: { id: string; code: string; name: string }[];
         rows: AdminTransportStudentRow[];
+        pagination?: {
+          page: number;
+          pageSize: number;
+          total: number;
+          totalPages: number;
+        };
       };
       setOverviewUnnotifiedCount(data.summary?.unnotifiedCount ?? 0);
       setOverviewRoutes(data.routes || []);
       setOverviewRows(data.rows || []);
+      if (data.pagination) {
+        setAdminPagination(data.pagination);
+      }
     } catch (err) {
       notifyApi.error({
         title: 'Lỗi tải dữ liệu',
@@ -147,7 +173,7 @@ function TransportContent({ user }: { user: AuthUser }) {
     } finally {
       setOverviewLoading(false);
     }
-  }, [isAdmin, date, notifyApi]);
+  }, [isAdmin, date, adminPage, adminRouteFilter, adminSearch, notifyApi]);
 
   useEffect(() => {
     if (isAdmin) {
@@ -198,11 +224,7 @@ function TransportContent({ user }: { user: AuthUser }) {
     else setNotifyingId(studentIds[0]);
 
     try {
-      const targetIds = isBulk
-        ? overviewRows.filter((r) => !r.notifiedTeacher).map((r) => r.studentId)
-        : studentIds;
-
-      if (targetIds.length === 0) {
+      if (isBulk && overviewUnnotifiedCount === 0) {
         notifyApi.info({
           title: 'Đã báo toàn bộ giáo viên',
           description: 'Tất cả học sinh xe tuyến hôm nay đã được nhắc cho ra về.',
@@ -210,6 +232,8 @@ function TransportContent({ user }: { user: AuthUser }) {
         });
         return;
       }
+
+      const targetIds = isBulk ? undefined : studentIds;
 
       const res = await fetchWithAuth('/notifications/transport/notify-teachers', {
         method: 'POST',
@@ -278,14 +302,20 @@ function TransportContent({ user }: { user: AuthUser }) {
               size="sm"
               value={date}
               onChange={(val) => {
-                if (val) setDate(val);
+                if (val) {
+                  setDate(val);
+                  setAdminPage(1);
+                }
               }}
             />
             <AppSelect
               variant="pill"
               size="sm"
               value={adminRouteFilter}
-              onChange={setAdminRouteFilter}
+              onChange={(val) => {
+                setAdminRouteFilter(val);
+                setAdminPage(1);
+              }}
               options={[
                 { value: '', label: 'Tất cả tuyến xe' },
                 ...overviewRoutes.map((r) => ({
@@ -299,7 +329,10 @@ function TransportContent({ user }: { user: AuthUser }) {
 
           <ExpandableSearch
             value={adminSearch}
-            onChange={setAdminSearch}
+            onChange={(val) => {
+              setAdminSearch(val);
+              setAdminPage(1);
+            }}
             placeholder="Tìm theo tên, MSHS, lớp, CLB..."
           />
         </div>
@@ -443,6 +476,78 @@ function TransportContent({ user }: { user: AuthUser }) {
                 </tbody>
               </table>
             </div>
+
+            {adminPagination.totalPages > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/10 bg-[#FAF9F7] px-4 py-3 text-xs dark:border-white/10 dark:bg-[#0E1117]">
+                <span className="text-black/60 dark:text-white/60">
+                  Trang <strong className="text-[#0B0D12] dark:text-white">{adminPagination.page}</strong> /{' '}
+                  {adminPagination.totalPages} ({adminPagination.total} học sinh)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={adminPagination.page <= 1}
+                    onClick={() => setAdminPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-black/10 bg-white text-[#0B0D12] transition hover:border-[#F37021] hover:text-[#F37021] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-[#161B22] dark:text-white"
+                    aria-label="Trang trước"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  {Array.from({ length: adminPagination.totalPages }).map((_, idx) => {
+                    const p = idx + 1;
+                    if (
+                      adminPagination.totalPages > 7 &&
+                      p !== 1 &&
+                      p !== adminPagination.totalPages &&
+                      Math.abs(p - adminPagination.page) > 1
+                    ) {
+                      if (
+                        p === adminPagination.page - 2 ||
+                        p === adminPagination.page + 2
+                      ) {
+                        return (
+                          <span
+                            key={p}
+                            className="px-1 text-black/40 dark:text-white/40"
+                          >
+                            ...
+                          </span>
+                        );
+                      }
+                      return null;
+                    }
+                    const active = p === adminPagination.page;
+                    return (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => setAdminPage(p)}
+                        className={`inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg px-2 text-xs font-bold transition ${
+                          active
+                            ? 'bg-[#F37021] text-white'
+                            : 'border border-black/10 bg-white text-[#0B0D12] hover:border-[#F37021] hover:text-[#F37021] dark:border-white/15 dark:bg-[#161B22] dark:text-white'
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    disabled={adminPagination.page >= adminPagination.totalPages}
+                    onClick={() =>
+                      setAdminPage((p) =>
+                        Math.min(adminPagination.totalPages, p + 1),
+                      )
+                    }
+                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-black/10 bg-white text-[#0B0D12] transition hover:border-[#F37021] hover:text-[#F37021] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-[#161B22] dark:text-white"
+                    aria-label="Trang sau"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

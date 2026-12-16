@@ -562,7 +562,7 @@ export class ScheduleService {
     ).length;
 
     // Build actionable task list sorted by dueDate descending
-    const [unlockLogs, openAlerts, makeupSessions, pendingMedia] =
+    const [unlockLogs, openAlerts, makeupSessions, pendingMedia, pendingMakeupRaw] =
       await Promise.all([
         this.prisma.auditLog.findMany({
           where: {
@@ -594,6 +594,31 @@ export class ScheduleService {
           include: { club: { select: { name: true } } },
           orderBy: { createdAt: 'desc' },
           take: 15,
+        }),
+        this.prisma.session.findMany({
+          where: {
+            OR: [
+              { type: 'REGULAR', status: 'CANCELLED' },
+              { type: 'MAKEUP', status: 'SCHEDULED', sessionDate: { gte: new Date() } },
+            ],
+          },
+          include: {
+            club: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                location: true,
+                teachers: {
+                  include: { teacher: { select: { fullName: true } } },
+                  orderBy: [{ isLead: 'desc' }, { createdAt: 'asc' }],
+                  take: 1,
+                },
+              },
+            },
+          },
+          orderBy: { sessionDate: 'desc' },
+          take: 20,
         }),
       ]);
 
@@ -666,6 +691,22 @@ export class ScheduleService {
         name: c.name,
         studentCount: c._count.enrollments,
         sessionCount: c._count.sessions,
+      })),
+      pendingMakeupSessions: pendingMakeupRaw.map((s) => ({
+        id: s.id,
+        clubId: s.club.id,
+        clubCode: s.club.code,
+        clubName: s.club.name,
+        date: s.sessionDate.toISOString().split('T')[0],
+        startTime: s.startTime,
+        endTime: s.endTime,
+        location: s.club.location || 'Phòng học CLB',
+        teacherName: s.club.teachers[0]?.teacher?.fullName ?? null,
+        reason:
+          s.notes ||
+          (s.status === 'CANCELLED'
+            ? 'Buổi học bị hủy / nghỉ học (chưa xếp học bù)'
+            : s.topic || 'Buổi học bù đã lên lịch'),
       })),
       tasks,
     };

@@ -643,7 +643,15 @@ export class NotificationsService {
     return { updated: true };
   }
 
-  async getAdminTransportOverview(dateParam?: string): Promise<{
+  async getAdminTransportOverview(
+    dateParam?: string,
+    options?: {
+      routeId?: string;
+      search?: string;
+      page?: number;
+      pageSize?: number;
+    },
+  ): Promise<{
     date: string;
     summary: {
       totalStudents: number;
@@ -653,6 +661,12 @@ export class NotificationsService {
     };
     routes: { id: string; code: string; name: string }[];
     rows: AdminTransportStudentRow[];
+    pagination: {
+      page: number;
+      pageSize: number;
+      total: number;
+      totalPages: number;
+    };
   }> {
     const date = this.normalizeDate(dateParam);
     const [{ handoverMap, teacherNotifyMap }, routes] = await Promise.all([
@@ -737,6 +751,33 @@ export class NotificationsService {
       }
     }
 
+    const routeFilter = options?.routeId?.trim();
+    const searchQuery = options?.search?.trim().toLowerCase() || '';
+
+    const filteredRows = rows.filter((row) => {
+      if (routeFilter && routeFilter !== 'ALL' && row.routeId !== routeFilter) {
+        return false;
+      }
+      if (searchQuery) {
+        const matchStudent =
+          row.fullName.toLowerCase().includes(searchQuery) ||
+          row.mshs.toLowerCase().includes(searchQuery) ||
+          row.className.toLowerCase().includes(searchQuery) ||
+          row.routeCode.toLowerCase().includes(searchQuery) ||
+          row.routeName.toLowerCase().includes(searchQuery) ||
+          row.clubs.some((c) => c.clubName.toLowerCase().includes(searchQuery));
+        if (!matchStudent) return false;
+      }
+      return true;
+    });
+
+    const pageSize = Math.min(Math.max(Number(options?.pageSize) || 10, 1), 100);
+    const total = filteredRows.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(Math.max(Number(options?.page) || 1, 1), totalPages);
+    const startIndex = (page - 1) * pageSize;
+    const pagedRows = filteredRows.slice(startIndex, startIndex + pageSize);
+
     return {
       date,
       summary: {
@@ -746,7 +787,13 @@ export class NotificationsService {
         attentionCount,
       },
       routes: routes.map((r) => ({ id: r.id, code: r.code, name: r.name })),
-      rows,
+      rows: pagedRows,
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages,
+      },
     };
   }
 

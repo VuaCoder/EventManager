@@ -189,6 +189,19 @@ export interface HomeroomAbsenceTargetItem {
   parentRequestReason: string | null;
 }
 
+export interface PendingMakeupSessionItem {
+  id: string;
+  clubId: string;
+  clubCode: string;
+  clubName: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  location: string;
+  teacherName: string | null;
+  reason: string;
+}
+
 export interface ClubAdminDashboardStats {
   activeClubsCount: number;
   totalStudentsCount: number;
@@ -210,6 +223,7 @@ export interface ClubAdminDashboardStats {
     studentCount: number;
     sessionCount: number;
   }[];
+  pendingMakeupSessions: PendingMakeupSessionItem[];
   tasks: DashboardTaskItem[];
 }
 

@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   AuthUser,
   ClubAdminDashboardStats,
+  PendingMakeupSessionItem,
   USER_ROLE_LABELS,
   UserRole,
 } from '@scms/shared';
@@ -14,17 +15,23 @@ import {
   Bus,
   Calendar,
   CalendarClock,
+  CalendarX2,
   ChevronDown,
   ChevronUp,
   ClipboardList,
+  Clock,
   Loader2,
+  MapPin,
   Sparkles,
   UserCheck,
   UserX,
   Users,
+  X,
 } from 'lucide-react';
+import AppDatePicker from '@/components/AppDatePicker';
 import DashboardShell from '@/components/DashboardShell';
 import { fetchWithAuth } from '@/lib/api';
+import { useNotify } from '@/lib/useNotify';
 
 interface QuickCard {
   href: string;
@@ -211,26 +218,88 @@ function ClubAdminBentoSection({
   const [loading, setLoading] = useState(true);
   const [showAllTasks, setShowAllTasks] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    const loadStats = async () => {
-      try {
-        const res = await fetchWithAuth('/schedule/dashboard-stats');
-        if (res.ok && active) {
-          const data = (await res.json()) as ClubAdminDashboardStats;
-          setStats(data);
-        }
-      } catch {
-        // Ignore
-      } finally {
-        if (active) setLoading(false);
+  // Makeup scheduling modal state
+  const [makeupTarget, setMakeupTarget] =
+    useState<PendingMakeupSessionItem | null>(null);
+  const [makeupDate, setMakeupDate] = useState(() =>
+    new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10),
+  );
+  const [makeupStartTime, setMakeupStartTime] = useState('16:10');
+  const [makeupEndTime, setMakeupEndTime] = useState('17:30');
+  const [makeupTopic, setMakeupTopic] = useState('');
+  const [makeupNotes, setMakeupNotes] = useState('');
+  const [submittingMakeup, setSubmittingMakeup] = useState(false);
+
+  const [notifyApi, contextHolder] = useNotify();
+
+  const loadStats = useCallback(async () => {
+    try {
+      const res = await fetchWithAuth('/schedule/dashboard-stats');
+      if (res.ok) {
+        const data = (await res.json()) as ClubAdminDashboardStats;
+        setStats(data);
       }
-    };
+    } catch {
+      // Ignore
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
     loadStats();
-    return () => {
-      active = false;
-    };
-  }, [user.id]);
+  }, [user.id, loadStats]);
+
+  const openMakeupModal = (item: PendingMakeupSessionItem) => {
+    setMakeupTarget(item);
+    setMakeupDate(
+      new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10),
+    );
+    setMakeupStartTime(item.startTime || '16:10');
+    setMakeupEndTime(item.endTime || '17:30');
+    setMakeupTopic(`Học bù buổi ngày ${item.date}`);
+    setMakeupNotes('');
+  };
+
+  const handleScheduleMakeup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!makeupTarget) return;
+    setSubmittingMakeup(true);
+    try {
+      const res = await fetchWithAuth('/schedule/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clubId: makeupTarget.clubId,
+          date: makeupDate,
+          startTime: makeupStartTime,
+          endTime: makeupEndTime,
+          type: 'MAKEUP',
+          topic: makeupTopic.trim() || `Học bù buổi ngày ${makeupTarget.date}`,
+          notes: makeupNotes.trim() || undefined,
+        }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { message?: string };
+        throw new Error(err.message || 'Không thể xếp lịch học bù.');
+      }
+      notifyApi.success({
+        title: 'Đã xếp lịch học bù',
+        description: `${makeupTarget.clubName} • Ngày ${makeupDate} (${makeupStartTime} - ${makeupEndTime})`,
+        placement: 'topRight',
+      });
+      setMakeupTarget(null);
+      await loadStats();
+    } catch (err) {
+      notifyApi.error({
+        title: 'Xếp lịch thất bại',
+        description: err instanceof Error ? err.message : 'Vui lòng thử lại.',
+        placement: 'topRight',
+      });
+    } finally {
+      setSubmittingMakeup(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -256,10 +325,26 @@ function ClubAdminBentoSection({
     : 'border-black/10 bg-white';
 
   const visibleTasks = showAllTasks ? stats.tasks : stats.tasks.slice(0, 5);
+  const pendingMakeupList = stats.pendingMakeupSessions || [];
 
   return (
     <section className="grid grid-cols-1 gap-4 md:grid-cols-12">
-      {/* First Bento Block: Danh sách công việc (Paper Note style, 2-col width x 2-row height) */}
+      {contextHolder}
+
+      {/* Top Full-Width Compact Card: Tỷ lệ chuyên cần TB */}
+      <div
+        className={`flex flex-col justify-between gap-4 rounded-2xl border p-6 md:col-span-12 ${cardClass}`}
+      >
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold uppercase tracking-wider text-black/55 dark:text-white/55">
+            Tỷ lệ chuyên cần trung bình toàn trường
+          </span>
+          <Sparkles className="h-4 w-4 text-[#F37021]" />
+        </div>
+        <AttendanceDonutChart stats={stats} isDark={isDark} />
+      </div>
+
+      {/* Bento Block: Danh sách công việc (Paper Note style, 6-col x 2-row) */}
       <div
         className={`flex flex-col justify-between rounded-2xl border p-6 md:col-span-6 md:row-span-2 ${
           isDark
@@ -279,43 +364,66 @@ function ClubAdminBentoSection({
 
           {stats.tasks.length === 0 ? (
             <div className="flex min-h-[220px] flex-col items-center justify-center text-center">
-              <p className="text-sm font-semibold opacity-60">
+              <p className="text-sm font-semibold text-black/60 dark:text-white/60">
                 Bạn không có task nào
               </p>
             </div>
           ) : (
             <div className="divide-y divide-amber-900/10 dark:divide-amber-200/10">
-              {visibleTasks.map((task) => (
-                <Link
-                  key={task.id}
-                  href={task.href}
-                  className="group flex items-start justify-between gap-3 py-3 transition hover:opacity-80"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`h-2 w-2 shrink-0 rounded-full ${
-                          task.priority === 'HIGH'
-                            ? 'bg-red-500'
-                            : task.priority === 'MEDIUM'
-                              ? 'bg-[#F37021]'
-                              : 'bg-sky-500'
-                        }`}
-                      />
-                      <span className="truncate text-xs font-bold sm:text-sm">
-                        {task.title}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 truncate pl-4 text-[11px] opacity-65">
-                      {task.subtitle}
-                    </p>
-                  </div>
+              {visibleTasks.map((task) => {
+                const matchedMakeup = pendingMakeupList.find(
+                  (m) => `makeup-${m.id}` === task.id,
+                );
+                const rowClass =
+                  'group -mx-2 flex items-start justify-between gap-3 rounded-lg px-2 py-3 transition hover:bg-amber-900/[0.06] dark:hover:bg-white/[0.05]';
 
-                  <span className="shrink-0 font-mono text-[11px] font-semibold opacity-55">
-                    {formatDueDate(task.dueDate)}
-                  </span>
-                </Link>
-              ))}
+                const innerContent = (
+                  <>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`h-2 w-2 shrink-0 rounded-full ${
+                            task.priority === 'HIGH'
+                              ? 'bg-red-500'
+                              : task.priority === 'MEDIUM'
+                                ? 'bg-[#F37021]'
+                                : 'bg-sky-500'
+                          }`}
+                        />
+                        <span className="truncate text-xs font-bold text-[#0B0D12] dark:text-white sm:text-sm">
+                          {task.title}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 truncate pl-4 text-[11px] text-black/65 dark:text-white/65">
+                        {task.subtitle}
+                      </p>
+                    </div>
+
+                    <span className="shrink-0 font-mono text-[11px] font-semibold text-black/55 dark:text-white/55">
+                      {formatDueDate(task.dueDate)}
+                    </span>
+                  </>
+                );
+
+                if (matchedMakeup) {
+                  return (
+                    <button
+                      key={task.id}
+                      type="button"
+                      onClick={() => openMakeupModal(matchedMakeup)}
+                      className={`${rowClass} w-[calc(100%+1rem)] cursor-pointer text-left`}
+                    >
+                      {innerContent}
+                    </button>
+                  );
+                }
+
+                return (
+                  <Link key={task.id} href={task.href} className={rowClass}>
+                    {innerContent}
+                  </Link>
+                );
+              })}
             </div>
           )}
         </div>
@@ -369,7 +477,7 @@ function ClubAdminBentoSection({
       <div
         className={`flex flex-col justify-between rounded-2xl border p-6 md:col-span-3 ${cardClass}`}
       >
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-2">
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-black/55 dark:text-white/55">
               Chưa tổ chức học bù
@@ -377,11 +485,18 @@ function ClubAdminBentoSection({
             <div className="mt-2 font-display text-3xl font-extrabold text-amber-500">
               {stats.pendingMakeupCount}
             </div>
+            <a
+              href="#makeup-section"
+              className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#F37021] hover:underline"
+            >
+              <span>Xếp lịch học bù</span>
+              <ArrowUpRight className="h-3 w-3" />
+            </a>
           </div>
-          <CalendarClock className="h-5 w-5 text-amber-500" />
+          <CalendarClock className="h-5 w-5 shrink-0 text-amber-500" />
         </div>
 
-        <div className="mt-5 flex items-end justify-between border-t border-black/8 pt-4 dark:border-white/10">
+        <div className="mt-4 flex items-end justify-between border-t border-black/8 pt-4 dark:border-white/10">
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-black/55 dark:text-white/55">
               Vắng ≥ 2 buổi
@@ -390,7 +505,13 @@ function ClubAdminBentoSection({
               {stats.absentTwoPlusCount}
             </div>
           </div>
-          <AlertTriangle className="h-5 w-5 text-red-500" />
+          <Link
+            href="/club-admin/reports"
+            className="inline-flex items-center gap-1 rounded-lg bg-red-500/10 px-2.5 py-1 text-[11px] font-bold text-red-600 transition hover:bg-red-500 hover:text-white dark:text-red-400"
+          >
+            <span>Chi tiết</span>
+            <ArrowUpRight className="h-3 w-3" />
+          </Link>
         </div>
       </div>
 
@@ -431,23 +552,89 @@ function ClubAdminBentoSection({
         </div>
       </div>
 
-      {/* Bottom Row: 5 + 7 = 12 */}
+      {/* Makeup Scheduling Section: Buổi CLB nghỉ học chưa tổ chức học bù */}
       <div
-        className={`flex flex-col justify-between rounded-2xl border p-6 md:col-span-5 ${cardClass}`}
+        id="makeup-section"
+        className={`rounded-2xl border p-6 md:col-span-12 ${cardClass}`}
       >
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider text-black/55 dark:text-white/55">
-            Tỷ lệ chuyên cần TB
-          </span>
-          <Sparkles className="h-4 w-4 text-[#F37021]" />
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/8 pb-4 dark:border-white/10">
+          <div className="flex items-start gap-2.5">
+            <CalendarX2 className="mt-0.5 h-5 w-5 shrink-0 text-[#F37021]" />
+            <div>
+              <h2 className="font-display text-base font-extrabold text-[#0B0D12] dark:text-white">
+                Buổi CLB nghỉ học chưa tổ chức học bù
+              </h2>
+              <p className="mt-0.5 text-xs text-black/55 dark:text-white/55">
+                Theo dõi các buổi bị hủy/nghỉ học hoặc lịch học bù để sắp xếp kịp thời
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/schedule"
+            className="inline-flex items-center gap-1 text-xs font-bold text-[#F37021] hover:underline"
+          >
+            <span>Mở lịch học</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
-        <div className="mt-4">
-          <AttendanceDonutChart stats={stats} isDark={isDark} />
-        </div>
+
+        {pendingMakeupList.length === 0 ? (
+          <div className="py-8 text-center text-xs font-medium text-black/50 dark:text-white/50">
+            Hiện chưa có buổi nghỉ nào cần xếp lịch học bù.
+          </div>
+        ) : (
+          <div className="divide-y divide-black/8 dark:divide-white/10">
+            {pendingMakeupList.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-4 py-4"
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                    <span className="font-mono font-bold text-red-500">
+                      {item.date}
+                    </span>
+                    <span className="text-black/30 dark:text-white/30">•</span>
+                    <span className="font-bold text-[#0B0D12] dark:text-white">
+                      {item.clubName}
+                    </span>
+                    <span className="rounded-md bg-black/[0.05] px-2 py-0.5 font-mono text-[10px] font-bold text-black/60 dark:bg-white/10 dark:text-white/65">
+                      {item.clubCode}
+                    </span>
+                  </div>
+                  <p className="text-xs text-black/70 dark:text-white/70">
+                    Lý do: {item.reason}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-black/50 dark:text-white/50">
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3 w-3" />
+                      {item.startTime}–{item.endTime}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="h-3 w-3" />
+                      {item.location}
+                    </span>
+                    {item.teacherName && <span>GV: {item.teacherName}</span>}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => openMakeupModal(item)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#F37021]/40 bg-orange-50/70 px-3.5 py-2 text-xs font-bold text-[#F37021] transition hover:bg-[#F37021] hover:text-white dark:border-[#F37021]/40 dark:bg-[#F37021]/10 dark:hover:bg-[#F37021]"
+                >
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  <span>Xếp lịch học bù</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
+      {/* Club Bar Chart (bounded scrollable height) */}
       <div
-        className={`flex flex-col justify-between rounded-2xl border p-6 md:col-span-7 ${cardClass}`}
+        className={`flex flex-col justify-between rounded-2xl border p-6 md:col-span-12 ${cardClass}`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-bold uppercase tracking-wider text-black/55 dark:text-white/55">
@@ -465,7 +652,7 @@ function ClubAdminBentoSection({
           </div>
         </div>
 
-        <div className="mt-4 space-y-3.5">
+        <div className="mt-4 max-h-[380px] space-y-3.5 overflow-y-auto pr-2">
           {stats.clubStats.length === 0 ? (
             <div className="py-6 text-center text-xs opacity-50">
               Chưa có dữ liệu câu lạc bộ
@@ -506,6 +693,127 @@ function ClubAdminBentoSection({
           )}
         </div>
       </div>
+
+      {/* Modal Xếp lịch học bù */}
+      {makeupTarget && (
+        <div
+          onClick={() => setMakeupTarget(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md overflow-hidden rounded-3xl border border-black/10 bg-white text-[#0B0D12] shadow-2xl dark:border-white/10 dark:bg-[#161B22] dark:text-white"
+          >
+            <div className="flex items-center justify-between border-b border-black/10 px-6 py-4 dark:border-white/10">
+              <h3 className="font-display text-lg font-bold">
+                Xếp lịch học bù
+              </h3>
+              <button
+                type="button"
+                onClick={() => setMakeupTarget(null)}
+                aria-label="Đóng"
+                className="cursor-pointer rounded-full bg-neutral-200 p-1.5 text-[#0B0D12] transition hover:bg-neutral-300 dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleScheduleMakeup} className="space-y-4 p-6">
+              <div className="rounded-xl border border-black/10 bg-[#FAF9F7] p-3.5 text-xs dark:border-white/10 dark:bg-[#0E1117]">
+                <div className="font-bold text-[#F37021]">
+                  {makeupTarget.clubName}
+                </div>
+                <div className="mt-1 text-black/65 dark:text-white/65">
+                  Buổi gốc: {makeupTarget.date} • {makeupTarget.reason}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-black/60 dark:text-white/60">
+                  Ngày học bù
+                </label>
+                <AppDatePicker
+                  value={makeupDate}
+                  onChange={(val) => {
+                    if (val) setMakeupDate(val);
+                  }}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-black/60 dark:text-white/60">
+                    Giờ bắt đầu
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={makeupStartTime}
+                    onChange={(e) => setMakeupStartTime(e.target.value)}
+                    className="w-full rounded-xl border border-black/15 bg-[#FAF9F7] px-3 py-2 text-sm text-[#0B0D12] outline-none focus:border-[#F37021] dark:border-white/15 dark:bg-[#0E1117] dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-black/60 dark:text-white/60">
+                    Giờ kết thúc
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={makeupEndTime}
+                    onChange={(e) => setMakeupEndTime(e.target.value)}
+                    className="w-full rounded-xl border border-black/15 bg-[#FAF9F7] px-3 py-2 text-sm text-[#0B0D12] outline-none focus:border-[#F37021] dark:border-white/15 dark:bg-[#0E1117] dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-black/60 dark:text-white/60">
+                  Nội dung / Chủ đề buổi bù
+                </label>
+                <input
+                  type="text"
+                  value={makeupTopic}
+                  onChange={(e) => setMakeupTopic(e.target.value)}
+                  placeholder="Nhập chủ đề buổi học bù..."
+                  className="w-full rounded-xl border border-black/15 bg-[#FAF9F7] px-3.5 py-2 text-sm text-[#0B0D12] placeholder:text-black/40 outline-none focus:border-[#F37021] dark:border-white/15 dark:bg-[#0E1117] dark:text-white dark:placeholder:text-white/35"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-black/60 dark:text-white/60">
+                  Ghi chú gửi giáo viên
+                </label>
+                <textarea
+                  rows={2}
+                  value={makeupNotes}
+                  onChange={(e) => setMakeupNotes(e.target.value)}
+                  placeholder="Phòng học, dặn dò thêm (tuỳ chọn)..."
+                  className="w-full rounded-xl border border-black/15 bg-[#FAF9F7] px-3.5 py-2 text-sm text-[#0B0D12] placeholder:text-black/40 outline-none focus:border-[#F37021] dark:border-white/15 dark:bg-[#0E1117] dark:text-white dark:placeholder:text-white/35"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-black/10 pt-4 dark:border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setMakeupTarget(null)}
+                  className="cursor-pointer rounded-xl border border-black/15 px-4 py-2 text-xs font-bold text-[#0B0D12] transition hover:bg-black/5 dark:border-white/15 dark:text-white dark:hover:bg-white/10"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingMakeup}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#F37021] px-5 py-2 text-xs font-bold text-white transition hover:bg-[#d95f18] disabled:opacity-60"
+                >
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  <span>{submittingMakeup ? 'Đang lưu...' : 'Xác nhận xếp lịch'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
