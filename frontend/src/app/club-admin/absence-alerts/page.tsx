@@ -67,12 +67,6 @@ export default function AbsenceAlertsPage() {
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<AbsenceWarningRow[]>([]);
   const [clubs, setClubs] = useState<{ id: string; code: string; name: string }[]>([]);
-  const [summary, setSummary] = useState({
-    total: 0,
-    criticalCount: 0,
-    warningCount: 0,
-    openCount: 0,
-  });
   const [pagination, setPagination] = useState({
     page: 1,
     pageSize: 10,
@@ -119,12 +113,10 @@ export default function AbsenceAlertsPage() {
         );
       }
       const data = (await res.json()) as {
-        summary: typeof summary;
         clubs: typeof clubs;
         rows: AbsenceWarningRow[];
         pagination: typeof pagination;
       };
-      setSummary(data.summary);
       setClubs(data.clubs || []);
       setRows(data.rows || []);
       setPagination(data.pagination);
@@ -209,16 +201,10 @@ export default function AbsenceAlertsPage() {
         {contextHolder}
 
         {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-2xl">
-            <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#0B0D12] dark:text-white sm:text-4xl">
-              Theo Dõi Vắng Học &amp; Cảnh Báo Sớm
-            </h1>
-            <p className="mt-2 text-sm text-black/60 dark:text-white/60">
-              Tính toán tự động trên các buổi hợp lệ đã chốt điểm danh (không
-              tính buổi hủy hay học sinh chưa điểm danh).
-            </p>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#0B0D12] dark:text-white sm:text-4xl">
+            Theo Dõi Vắng Học &amp; Cảnh Báo Sớm
+          </h1>
 
           <Link
             href="/parent-notifications"
@@ -229,98 +215,9 @@ export default function AbsenceAlertsPage() {
           </Link>
         </div>
 
-        {/* Quick Urgency Filter Tabs + Toolbar */}
-        <div className="space-y-3 rounded-2xl border border-black/10 bg-white p-4 dark:border-white/10 dark:bg-[#161B22]">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setSeverityFilter('ALL');
-                  setStatusFilter('ALL');
-                  setPage(1);
-                }}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-                  severityFilter === 'ALL' && statusFilter === 'ALL'
-                    ? 'bg-[#0B0D12] text-white dark:bg-white dark:text-[#0B0D12]'
-                    : 'bg-[#FAF9F7] text-black/65 hover:text-[#0B0D12] dark:bg-[#0E1117] dark:text-white/65 dark:hover:text-white'
-                }`}
-              >
-                <span>Tất cả</span>
-                <span className="font-mono text-[11px] opacity-75">
-                  {summary.total}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setSeverityFilter('CRITICAL');
-                  setStatusFilter('ALL');
-                  setPage(1);
-                }}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-                  severityFilter === 'CRITICAL'
-                    ? 'bg-rose-600 text-white'
-                    : 'bg-rose-500/10 text-rose-700 hover:bg-rose-500/20 dark:text-rose-300'
-                }`}
-              >
-                <span>Cần can thiệp</span>
-                <span className="font-mono text-[11px] opacity-85">
-                  {summary.criticalCount}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setSeverityFilter('WARNING');
-                  setStatusFilter('ALL');
-                  setPage(1);
-                }}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-                  severityFilter === 'WARNING'
-                    ? 'bg-amber-500 text-white'
-                    : 'bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300'
-                }`}
-              >
-                <span>Cảnh báo</span>
-                <span className="font-mono text-[11px] opacity-85">
-                  {summary.warningCount}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setSeverityFilter('ALL');
-                  setStatusFilter('OPEN');
-                  setPage(1);
-                }}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-                  statusFilter === 'OPEN'
-                    ? 'bg-[#F37021] text-white'
-                    : 'bg-orange-500/10 text-[#F37021] hover:bg-orange-500/20'
-                }`}
-              >
-                <span>Chưa xử lý</span>
-                <span className="font-mono text-[11px] opacity-85">
-                  {summary.openCount}
-                </span>
-              </button>
-            </div>
-
-            <ExpandableSearch
-              value={search}
-              onChange={(val) => {
-                setSearch(val);
-                setPage(1);
-              }}
-              placeholder="Tìm tên HS, MSHS, lớp, CLB..."
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 border-t border-black/8 pt-3 dark:border-white/10">
+        {/* Filter & Search Row (unboxed) */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <AppSelect
               variant="pill"
               size="sm"
@@ -370,6 +267,15 @@ export default function AbsenceAlertsPage() {
               className="min-w-[200px]"
             />
           </div>
+
+          <ExpandableSearch
+            value={search}
+            onChange={(val) => {
+              setSearch(val);
+              setPage(1);
+            }}
+            placeholder="Tìm tên HS, MSHS, lớp, CLB..."
+          />
         </div>
 
         {/* Table */}
